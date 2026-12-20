@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "cipher": "AES-256-GCM",
+  "kdf": "PBKDF2-SHA256",
+  "iterations": 210000,
+  "saltHex": "78e4634d599b27862696ab3b84ae54c7",
+  "encryptedExcerpts": 283,
+  "encryptedDataset": "mock-exams.json.enc"
+}
