@@ -1,0 +1,7 @@
+node_modules/
+dist/
+vault-source/
+.DS_Store
+*.local
+*.log
+tsconfig.tsbuildinfo
