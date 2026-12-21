@@ -1,6 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" fill="#1B1A17"/>
-  <rect x="6" y="6" width="52" height="52" fill="none" stroke="#FAF6EC" stroke-width="2"/>
-  <path d="M16 44 L22 24 L27 38 L32 16 L37 38 L42 24 L48 44" fill="none" stroke="#FAF6EC" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"/>
-  <line x1="14" y1="46" x2="50" y2="46" stroke="#DF9B43" stroke-width="2"/>
+  <rect width="64" height="64" fill="#F8F5EE"/>
+  <rect x="2" y="2" width="60" height="60" fill="none" stroke="#1C1B18" stroke-width="4"/>
+  <g transform="rotate(-45 26.5 26.5)">
+    <rect x="6" y="21.25" width="10.25" height="10.5" fill="none" stroke="#1C1B18" stroke-width="3.5"/>
+    <rect x="36.75" y="21.25" width="10.25" height="10.5" fill="none" stroke="#1C1B18" stroke-width="3.5"/>
+    <path d="M16.25 26.5H20.5M32.5 26.5H36.75" fill="none" stroke="#1C1B18" stroke-width="3.5"/>
+    <rect x="20.25" y="20.25" width="12.5" height="12.5" fill="#1C1B18"/>
+    <polygon points="23.25,31.5 29.75,31.5 32.75,40.5 20.25,40.5" fill="#1C1B18"/>
+  </g>
+  <path d="M23 51 A33 33 0 0 0 51 23" fill="none" stroke="#1C1B18" stroke-width="4" stroke-linecap="square"/>
 </svg>

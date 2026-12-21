@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CloudMoon, Eye, EyeOff, KeyRound, Lock, Moon, ShieldCheck, Sun, Waves } from 'lucide-react';
 import { THEME_CYCLE, THEME_META, type ThemeMode } from '../utils/themeSchedule';
 import { unlockVault } from '../utils/cryptoVault';
+import { BrandMarkIcon } from './UiPrimitives';
 
 interface PasswordGateProps {
   theme: ThemeMode;
@@ -46,12 +47,9 @@ export function PasswordGate({ theme, onToggleTheme, onUnlocked }: PasswordGateP
       <div className="gate-topbar">
         <div className="brand-link">
           <span className="brand-stamp" aria-hidden="true">
-            SF
+            <BrandMarkIcon />
           </span>
-          <span className="brand-copy">
-            <span className="brand-title">卫星容错控制题库</span>
-            <span className="brand-sub">Sat-FTC Study Studio</span>
-          </span>
+          <span className="brand-title">卫星动力</span>
         </div>
 
         <button
@@ -145,7 +143,7 @@ export function PasswordGate({ theme, onToggleTheme, onUnlocked }: PasswordGateP
 
             <button type="submit" className="btn btn--primary gate-submit" disabled={submitting}>
               <KeyRound size={15} aria-hidden="true" />
-              <span>{submitting ? '正在派生密钥并校验…' : '解锁进入卫星容错控制题库'}</span>
+              <span>{submitting ? '正在派生密钥并校验…' : '解锁进入卫星动力题库'}</span>
             </button>
           </form>
 

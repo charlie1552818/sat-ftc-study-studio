@@ -431,3 +431,19 @@ export function ToastNotice({ message }: { message: string | null }) {
     </div>
   );
 }
+
+/** ds-exam-studio style monochrome geometric satellite dynamics mark */
+export function BrandMarkIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <g transform="rotate(-45 10 10)">
+        <rect x="1.5" y="7.8" width="4.1" height="4.4" stroke="currentColor" strokeWidth="1.8" />
+        <rect x="14.4" y="7.8" width="4.1" height="4.4" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M5.6 10H7.7M12.3 10H14.4" stroke="currentColor" strokeWidth="1.8" />
+        <rect x="7.5" y="7.5" width="5" height="5" fill="currentColor" />
+        <polygon points="8.7,12 11.3,12 12.6,15.7 7.4,15.7" fill="currentColor" />
+      </g>
+      <path d="M8.5 20.5 A14 14 0 0 0 20.5 8.5" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
+    </svg>
+  );
+}

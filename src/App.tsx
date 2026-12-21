@@ -35,7 +35,7 @@ import { MockExamBank } from './components/MockExamBank';
 import { PasswordGate } from './components/PasswordGate';
 import { ProofMapView } from './components/ProofMapView';
 import { RichMathMarkdown } from './components/RichMathMarkdown';
-import { ProgressRing, ToastNotice } from './components/UiPrimitives';
+import { BrandMarkIcon, ProgressRing, ToastNotice } from './components/UiPrimitives';
 
 const NAV_ITEMS: Array<{
   id: AppView;
@@ -347,9 +347,9 @@ export function App() {
               onClick={() => switchView('mockbank')}
             >
               <span className="brand-stamp" aria-hidden="true">
-                SF
+                <BrandMarkIcon />
               </span>
-              <span className="brand-title">卫星容错控制题库</span>
+              <span className="brand-title">卫星动力</span>
             </button>
           </div>
 

@@ -1,6 +1,6 @@
-/* Service Worker for Sat-FTC Study Studio (PWA Offline Support) */
-const SHELL_CACHE = 'sat-ftc-shell-v1';
-const RUNTIME_CACHE = 'sat-ftc-runtime-v1';
+/* Service Worker for 卫星动力 (PWA Offline Support) */
+const SHELL_CACHE = 'sat-ftc-shell-v2';
+const RUNTIME_CACHE = 'sat-ftc-runtime-v2';
 
 const PRECACHE_URLS = [
   './',

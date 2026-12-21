@@ -1,8 +1,8 @@
-# Sat-FTC Study Studio
+# 卫星动力
 
 在线访问地址：https://charlie1552818.github.io/sat-ftc-study-studio/?view=mockbank
 
-围绕卫星容错轨道跟踪主论文初稿与全部 36 篇本地参考文献构建的交互式刷题工作台，采用暖纸黑墨档案风格设计。
+卫星动力是围绕卫星容错轨道跟踪主论文初稿与全部 36 篇参考文献构建的交互式刷题工作台，仓库名为 `sat-ftc-study-studio`，采用暖纸黑墨与阳光海岸四主题设计。
 
 ## 题库规模与结构
 
