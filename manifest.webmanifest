@@ -1,7 +1,7 @@
 {
   "id": "/sat-ftc-study-studio/",
-  "name": "卫星容错控制论文与文献精研题库 — Sat-FTC Study Studio",
-  "short_name": "卫星容错题库",
+  "name": "卫星动力",
+  "short_name": "卫星动力",
   "description": "卫星容错轨道跟踪主论文初稿与 36 篇参考文献离线刷题工作台，覆盖 42 卷 156 题与加密高亮原文截图。",
   "start_url": "/sat-ftc-study-studio/?view=mockbank",
   "scope": "/sat-ftc-study-studio/",
