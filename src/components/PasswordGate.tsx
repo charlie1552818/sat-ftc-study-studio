@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Eye, EyeOff, KeyRound, Lock, Moon, ShieldCheck, Sun } from 'lucide-react';
-import type { ThemeMode } from '../utils/storage';
+import { CloudMoon, Eye, EyeOff, KeyRound, Lock, Moon, ShieldCheck, Sun, Waves } from 'lucide-react';
+import { THEME_CYCLE, THEME_META, type ThemeMode } from '../utils/themeSchedule';
 import { unlockVault } from '../utils/cryptoVault';
 
 interface PasswordGateProps {
@@ -56,16 +56,23 @@ export function PasswordGate({ theme, onToggleTheme, onUnlocked }: PasswordGateP
 
         <button
           type="button"
-          className="icon-btn"
-          aria-label={theme === 'dark' ? '切换浅色纸面模式' : '切换深色炭纸模式'}
-          title={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+          className="theme-cycle-btn"
+          aria-label={`当前：${THEME_META[theme].label} · 点击切换至「${
+            THEME_META[THEME_CYCLE[(THEME_CYCLE.indexOf(theme) + 1) % THEME_CYCLE.length]].short
+          }」`}
+          title={`当前：${THEME_META[theme].label} · 点击切换四套界面主题`}
           onClick={onToggleTheme}
         >
-          {theme === 'dark' ? (
+          {theme === 'suncoast' ? (
+            <Waves size={16} aria-hidden="true" />
+          ) : theme === 'suncoast-dark' ? (
+            <CloudMoon size={16} aria-hidden="true" />
+          ) : theme === 'light' ? (
             <Sun size={16} aria-hidden="true" />
           ) : (
             <Moon size={16} aria-hidden="true" />
           )}
+          <span>{THEME_META[theme].short}</span>
         </button>
       </div>
 

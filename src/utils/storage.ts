@@ -1,30 +1,15 @@
 import type { PracticeState } from '../types/study';
+export type { ThemeMode } from './themeSchedule';
+import { applyThemeToDom, loadEffectiveTheme, type ThemeMode } from './themeSchedule';
 
-export type ThemeMode = 'light' | 'dark';
-
-const THEME_KEY = 'sat-ftc-study-theme-v1';
 const PRACTICE_KEY = 'sat-ftc-study-practice-v1';
 
 export function loadTheme(): ThemeMode {
-  try {
-    const saved = window.localStorage.getItem(THEME_KEY);
-    if (saved === 'light' || saved === 'dark') return saved;
-  } catch {
-    // ignore storage errors
-  }
-  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
-    return 'dark';
-  }
-  return 'light';
+  return loadEffectiveTheme().theme;
 }
 
 export function saveTheme(theme: ThemeMode): void {
-  try {
-    window.localStorage.setItem(THEME_KEY, theme);
-  } catch {
-    // ignore storage errors
-  }
-  document.documentElement.setAttribute('data-theme', theme);
+  applyThemeToDom(theme);
 }
 
 export function createEmptyPracticeState(): PracticeState {
@@ -40,6 +25,7 @@ export function createEmptyPracticeState(): PracticeState {
     srsStreak: {},
     attemptHistory: {},
     paperSubmissions: [],
+    paperRounds: {},
   };
 }
 
@@ -80,6 +66,8 @@ export function loadPracticeState(): PracticeState {
           ? parsed.attemptHistory
           : empty.attemptHistory,
       paperSubmissions: Array.isArray(parsed.paperSubmissions) ? parsed.paperSubmissions : [],
+      paperRounds:
+        parsed.paperRounds && typeof parsed.paperRounds === 'object' ? parsed.paperRounds : {},
     };
   } catch {
     return empty;

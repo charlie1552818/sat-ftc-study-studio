@@ -2,28 +2,106 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ECE4D2" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141311" />
+    <meta name="theme-color" content="#FFF6E6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="卫星容错题库" />
     <title>卫星容错控制论文与文献精研题库 — Sat-FTC Study Studio</title>
     <meta
       name="description"
       content="围绕卫星容错轨道跟踪主论文初稿与全部 36 篇本地参考文献构建的交互式刷题工作台，覆盖引言、建模、证明、实验消融与结论，每道题均附带原文高亮截图与引用原文。"
     />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('sat-ftc-study-theme-v1');
-          var theme =
-            saved === 'light' || saved === 'dark'
-              ? saved
-              : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-                ? 'dark'
-                : 'light';
+          var BJ_OFFSET = 8 * 60 * 60 * 1000;
+          var now = Date.now();
+          var bj = new Date(now + BJ_OFFSET);
+          var y = bj.getUTCFullYear();
+          var m = String(bj.getUTCMonth() + 1).padStart(2, '0');
+          var d = String(bj.getUTCDate()).padStart(2, '0');
+          var dateKey = y + '-' + m + '-' + d;
+          var totalMin = bj.getUTCHours() * 60 + bj.getUTCMinutes();
+
+          var slotId = 'night';
+          if (totalMin >= 360 && totalMin < 750) slotId = 'am';
+          else if (totalMin >= 750 && totalMin < 825) slotId = 'nap';
+          else if (totalMin >= 825 && totalMin < 1080) slotId = 'pm';
+
+          var slotDateKey = dateKey;
+          if (slotId === 'night' && totalMin < 360) {
+            var prev = new Date(now + BJ_OFFSET - 86400000);
+            slotDateKey =
+              prev.getUTCFullYear() +
+              '-' +
+              String(prev.getUTCMonth() + 1).padStart(2, '0') +
+              '-' +
+              String(prev.getUTCDate()).padStart(2, '0');
+          }
+          var slotKey = slotDateKey + ':' + slotId;
+
+          var amTheme = null;
+          var dailyRaw = localStorage.getItem('sat-ftc-study-daily-theme-v1');
+          if (dailyRaw) {
+            var daily = JSON.parse(dailyRaw);
+            if (daily && daily.dateKey === dateKey && (daily.amTheme === 'suncoast' || daily.amTheme === 'light')) {
+              amTheme = daily.amTheme;
+            }
+          }
+          if (!amTheme) {
+            amTheme = Math.random() < 0.5 ? 'suncoast' : 'light';
+            localStorage.setItem(
+              'sat-ftc-study-daily-theme-v1',
+              JSON.stringify({ dateKey: dateKey, amTheme: amTheme })
+            );
+          }
+
+          var scheduled =
+            slotId === 'am'
+              ? amTheme
+              : slotId === 'nap'
+                ? 'suncoast-dark'
+                : slotId === 'pm'
+                  ? amTheme === 'suncoast'
+                    ? 'light'
+                    : 'suncoast'
+                  : 'dark';
+
+          var theme = scheduled;
+          var savedRaw = localStorage.getItem('sat-ftc-study-theme-v1');
+          if (savedRaw && savedRaw.charAt(0) === '{') {
+            var parsed = JSON.parse(savedRaw);
+            if (
+              parsed &&
+              parsed.mode === 'manual' &&
+              parsed.slotKey === slotKey &&
+              (parsed.theme === 'suncoast' ||
+                parsed.theme === 'suncoast-dark' ||
+                parsed.theme === 'light' ||
+                parsed.theme === 'dark')
+            ) {
+              theme = parsed.theme;
+            }
+          }
+
           document.documentElement.setAttribute('data-theme', theme);
-        } catch (e) {}
+          var colors = {
+            suncoast: '#FFF6E6',
+            'suncoast-dark': '#141629',
+            light: '#ECE4D2',
+            dark: '#141311'
+          };
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta && colors[theme]) meta.setAttribute('content', colors[theme]);
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'suncoast');
+        }
       })();
     </script>
   </head>
