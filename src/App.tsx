@@ -45,7 +45,7 @@ const NAV_ITEMS: Array<{
 }> = [
   { id: 'mockbank', label: '在线刷题', shortLabel: '刷题', icon: BookOpenCheck },
   { id: 'proofmap', label: '主稿证明链', shortLabel: '证明', icon: GitBranch },
-  { id: 'library', label: '全部 42 卷索引', shortLabel: '索引', icon: Library },
+  { id: 'library', label: '全库分卷索引', shortLabel: '索引', icon: Library },
 ];
 
 function readInitialView(): AppView {
@@ -367,7 +367,11 @@ export function App() {
                   onClick={() => switchView(item.id)}
                 >
                   <Icon size={15} aria-hidden="true" />
-                  <span>{item.label}</span>
+                  <span>
+                    {item.id === 'library' && dataset
+                      ? `全部 ${dataset.papers.length} 卷索引`
+                      : item.label}
+                  </span>
                 </button>
               );
             })}
@@ -466,7 +470,7 @@ export function App() {
         )}
 
         {!dataset && !dataError && (
-          <div className="panel empty-state">正在本地解密主论文初稿与 36 篇参考文献完整题库…</div>
+          <div className="panel empty-state">正在本地解密重写主稿、全套代码与 44 篇参考文献完整题库…</div>
         )}
 
         {dataset && view === 'mockbank' && (
@@ -540,7 +544,7 @@ export function App() {
                 autoFocus
                 type="search"
                 className="quick-modal__input"
-                placeholder="检索主论文与 36 篇文献题目或原文引句，例如：Lemma 1、Cauchy、Polyakov、PWPF、Ross…"
+                placeholder="检索主稿五定理、九图、MATLAB/R 代码或 44 篇参考文献，例如：Theorem 3、ca_sim、fig6、Marsillach…"
                 value={quickQuery}
                 onChange={(e) => setQuickQuery(e.target.value)}
               />

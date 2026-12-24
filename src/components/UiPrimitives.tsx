@@ -225,8 +225,9 @@ export function PaperCombobox({
   const grouped = useMemo(() => {
     const kw = query.trim().toLowerCase();
     const groups: Array<{ label: string; items: StudyPaper[] }> = [
-      { label: '主论文初稿分章卷 M01–M06', items: [] },
-      { label: '参考文献逐篇卷 R01–R36', items: [] },
+      { label: '主论文分章与全九图 M01–M08', items: [] },
+      { label: 'MATLAB 仿真与 R 绘图代码 C01–C07', items: [] },
+      { label: '参考文献逐篇卷 R01–R44', items: [] },
     ];
     for (const p of papers) {
       if (
@@ -238,7 +239,8 @@ export function PaperCombobox({
         continue;
       }
       if (p.group === 'manuscript') groups[0].items.push(p);
-      else groups[1].items.push(p);
+      else if (p.group === 'code') groups[1].items.push(p);
+      else groups[2].items.push(p);
     }
     return groups.filter((g) => g.items.length > 0);
   }, [papers, query]);
@@ -260,8 +262,9 @@ export function PaperCombobox({
           </span>
           {selectedPaper && (
             <span className="combobox__meta num">
-              {selectedPaper.authors} · {selectedPaper.questionCount} 题 · 选择 {selectedPaper.mcqCount} + 解答{' '}
-              {selectedPaper.openCount} · 第 {selectedRound} 轮
+              {selectedPaper.authors} · {selectedPaper.questionCount} 题 · 选择 {selectedPaper.mcqCount}
+              {(selectedPaper.blankCount || 0) > 0 ? ` + 填空 ${selectedPaper.blankCount}` : ''}
+              {selectedPaper.openCount > 0 ? ` + 解答 ${selectedPaper.openCount}` : ''} · 第 {selectedRound} 轮
             </span>
           )}
         </div>
@@ -327,7 +330,9 @@ export function PaperCombobox({
                             <span>{p.title}</span>
                           </span>
                           <span className="combobox__opt-sub num">
-                            {p.authors} · {p.questionCount} 题 · 选择 {p.mcqCount} + 解答 {p.openCount} · 第 {round} 轮
+                            {p.authors} · {p.questionCount} 题 · 选择 {p.mcqCount}
+                            {(p.blankCount || 0) > 0 ? ` + 填空 ${p.blankCount}` : ''}
+                            {p.openCount > 0 ? ` + 解答 ${p.openCount}` : ''} · 第 {round} 轮
                           </span>
                         </div>
                         {active && <Check size={15} aria-hidden="true" />}

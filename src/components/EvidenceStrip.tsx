@@ -36,12 +36,16 @@ export function EvidenceStrip({
             <div className="evidence-entry__meta">
               <span
                 className={
-                  ev.sourceKind === 'manuscript'
-                    ? 'source-pill source-pill--main'
-                    : 'source-pill source-pill--ref'
+                  ev.sourceKind === 'reference'
+                    ? 'source-pill source-pill--ref'
+                    : 'source-pill source-pill--main'
                 }
               >
-                {ev.sourceKind === 'manuscript' ? '主论文初稿' : `参考文献 ${ev.docCode}`}
+                {ev.sourceKind === 'manuscript'
+                  ? '重写主稿与报告'
+                  : ev.sourceKind === 'code'
+                    ? '源码与报告对照'
+                    : `参考文献 ${ev.docCode}`}
               </span>
               <span className="evidence-entry__doc">{ev.docTitle}</span>
               <span className="mono evidence-entry__page">

@@ -16,10 +16,10 @@ export function ProofMapView({ dataset, practice, onJumpQuestion }: ProofMapView
       <section className="panel proofmap-hero">
         <div className="proofmap-hero__head">
           <GitBranch size={18} aria-hidden="true" />
-          <h1>主论文证明链、四大研究空白与实验核验导览</h1>
+          <h1>主论文五定理证明链、九图与代码实现导览</h1>
         </div>
         <p className="proofmap-hero__desc">
-          将 SA-IRL-FTC 卫星容错控制论文初稿的摘要与四大技术空白、无线性化球坐标匹配分解、引理 1、定理 1 至定理 3 全步证明、全场景仿真与固定低增益消融按逻辑依赖依次拆解。点击任意题号直接进入刷题卡片并查看对应高亮原文截图。
+          将重写版基于滑行弧的卫星容错轨道跟踪理论按逻辑依赖依次拆解，覆盖球坐标无线性化模型与引理 1、定理 1 潜伏故障与最大无超调集合、定理 2 漂移推进剂代价、定理 3 显式评判器与 Primer 矢量、定理 4 滑行弧无模型学习、定理 5 完整闭环李雅普诺夫证明以及全九图与 MATLAB/R 仿真实现。点击任意题号直接进入单题刷题并查看高亮原文截图。
         </p>
       </section>
 

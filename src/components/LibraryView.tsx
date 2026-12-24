@@ -28,15 +28,18 @@ export function LibraryView({ dataset, practice, onSelectPaper }: LibraryViewPro
     });
   }, [dataset.papers, groupFilter, query]);
 
+  const codePaperCount =
+    dataset.summary.codePaperCount ?? dataset.papers.filter((p) => p.group === 'code').length;
+
   return (
     <div className="library-layout">
       <section className="panel proofmap-hero">
         <div className="proofmap-hero__head">
           <Library size={18} aria-hidden="true" />
-          <h1>全部 {dataset.papers.length} 套论文与文献题库索引</h1>
+          <h1>全部 {dataset.papers.length} 套论文、代码与文献题库索引</h1>
         </div>
         <p className="proofmap-hero__desc">
-          包含卫星容错主论文初稿 {dataset.summary.manuscriptPaperCount} 套分章精研卷以及全部 {dataset.summary.referencePaperCount} 篇本地参考文献逐篇独立题库。点击任意行即可直接切入对应套卷开始刷题并核对原文高亮截图。
+          包含滑行弧容错控制主稿与全九图 {dataset.summary.manuscriptPaperCount} 套卷、MATLAB 与 R 全套代码 {codePaperCount} 套卷，以及全部 {dataset.summary.referencePaperCount} 篇本地参考文献逐篇独立题库。点击任意行即可直接进入刷题并核对原文高亮截图。
         </p>
 
         <div className="library-controls">
@@ -59,7 +62,18 @@ export function LibraryView({ dataset, practice, onSelectPaper }: LibraryViewPro
               }
               onClick={() => setGroupFilter('manuscript')}
             >
-              主论文分章 {dataset.summary.manuscriptPaperCount} 卷
+              主论文与九图 {dataset.summary.manuscriptPaperCount} 卷
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={groupFilter === 'code'}
+              className={
+                groupFilter === 'code' ? 'filter-chip filter-chip--active' : 'filter-chip'
+              }
+              onClick={() => setGroupFilter('code')}
+            >
+              仿真与 R 代码 {codePaperCount} 卷
             </button>
             <button
               type="button"
@@ -77,7 +91,7 @@ export function LibraryView({ dataset, practice, onSelectPaper }: LibraryViewPro
           <input
             type="search"
             className="search-input library-search"
-            placeholder="按编号、作者、期刊、英文题名或中文主题筛选，例如：Lai、Polyakov、Ross、PWPF、R12…"
+            placeholder="按编号、作者、代码文件名、图表或关键词筛选，例如：ca_sim、fig6、Marsillach、R41…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -122,7 +136,9 @@ export function LibraryView({ dataset, practice, onSelectPaper }: LibraryViewPro
                   <td className="num mono">
                     {p.questionCount} 题
                     <div className="lib-sub">
-                      选{p.mcqCount} / 解{p.openCount}
+                      选{p.mcqCount}
+                      {(p.blankCount || 0) > 0 ? ` / 填${p.blankCount}` : ''}
+                      {p.openCount > 0 ? ` / 解${p.openCount}` : ''}
                     </div>
                   </td>
                   <td className="num mono">

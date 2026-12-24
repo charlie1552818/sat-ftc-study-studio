@@ -17,6 +17,7 @@ export function createEmptyPracticeState(): PracticeState {
     doneKeys: {},
     bookmarkedKeys: {},
     selectedOptions: {},
+    blankAnswers: {},
     submittedKeys: {},
     selfNotes: {},
     selfDrafts: {},
@@ -45,6 +46,10 @@ export function loadPracticeState(): PracticeState {
         parsed.selectedOptions && typeof parsed.selectedOptions === 'object'
           ? parsed.selectedOptions
           : empty.selectedOptions,
+      blankAnswers:
+        parsed.blankAnswers && typeof parsed.blankAnswers === 'object'
+          ? parsed.blankAnswers
+          : {},
       submittedKeys:
         parsed.submittedKeys && typeof parsed.submittedKeys === 'object'
           ? parsed.submittedKeys

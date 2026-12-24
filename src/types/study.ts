@@ -1,6 +1,6 @@
-export type QuestionType = '单选题' | '多选题' | '证明推导题' | '文献分析题';
+export type QuestionType = '单选题' | '多选题' | '代码填空题' | '证明推导题' | '文献分析题';
 
-export type PaperGroup = 'manuscript' | 'reference';
+export type PaperGroup = 'manuscript' | 'code' | 'reference';
 
 export interface EvidenceItem {
   sourceKind: PaperGroup;
@@ -15,6 +15,28 @@ export interface EvidenceItem {
   imageWidth: number;
   imageHeight: number;
   matchStatus?: 'exact' | 'normalized' | 'fallback';
+}
+
+export interface QuestionFigure {
+  imageUrl: string;
+  caption: string;
+  imageWidth: number;
+  imageHeight: number;
+  figureKey?: string;
+}
+
+export interface CodeBlank {
+  id: string;
+  label: string;
+  placeholder?: string;
+  acceptedAnswers: string[];
+  hint?: string;
+}
+
+export interface CodeSnippet {
+  language: 'matlab' | 'r' | 'latex';
+  filePath: string;
+  template: string;
 }
 
 export interface QuestionOption {
@@ -33,6 +55,9 @@ export interface StudyQuestion {
   sectionTag: string;
   difficulty: '基础' | '进阶' | '困难';
   stemMarkdown: string;
+  questionFigure?: QuestionFigure;
+  codeSnippet?: CodeSnippet;
+  blanks?: CodeBlank[];
   options: QuestionOption[];
   answerKeys: string[];
   answerMarkdown: string;
@@ -54,6 +79,7 @@ export interface StudyPaper {
   themeTag?: string;
   questionCount: number;
   mcqCount: number;
+  blankCount?: number;
   openCount: number;
   questionIds: string[];
 }
@@ -77,10 +103,12 @@ export interface StudyDataset {
     sourceTitle: string;
     totalPapers: number;
     manuscriptPaperCount: number;
+    codePaperCount?: number;
     referencePaperCount: number;
     totalQuestions: number;
     typeCounts: Record<string, number>;
     totalEvidenceImages: number;
+    totalQuestionFigures?: number;
     uniqueDocsCited: number;
   };
   papers: StudyPaper[];
@@ -95,6 +123,7 @@ export interface AttemptRecord {
   mode: 'instant' | 'exam';
   round?: number;
   selected?: string[];
+  blankSummary?: string;
   isCorrect?: boolean;
   selfRating?: SelfRating;
 }
@@ -118,6 +147,7 @@ export interface PracticeState {
   doneKeys: Record<string, boolean>;
   bookmarkedKeys: Record<string, boolean>;
   selectedOptions: Record<string, string[]>;
+  blankAnswers?: Record<string, Record<string, string>>;
   submittedKeys: Record<string, boolean>;
   selfNotes: Record<string, string>;
   selfDrafts: Record<string, string>;

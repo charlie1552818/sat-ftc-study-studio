@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Bookmark,
+  Camera,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -14,6 +15,7 @@ import {
   Grid2x2,
   History,
   Layers,
+  Maximize2,
   Pause,
   Play,
   RotateCcw,
@@ -35,12 +37,16 @@ import type {
   StudyDataset,
   StudyQuestion,
 } from '../types/study';
+import { gradeQuestionBlanks } from '../utils/blankGrading';
+import { copyElementScreenshotToClipboard } from '../utils/questionScreenshot';
 import { computeNextSrsDue } from '../utils/storage';
 import {
   buildShuffledOptions,
   getSessionShuffleSalt,
   remapShuffledAnswerMarkdown,
 } from '../utils/optionShuffle';
+import { CodeFillBlankBlock } from './CodeFillBlankBlock';
+import { EncryptedImage } from './EncryptedImage';
 import { EvidenceStrip } from './EvidenceStrip';
 import { RichMathMarkdown } from './RichMathMarkdown';
 import {
@@ -73,10 +79,29 @@ function isMcq(q: StudyQuestion): boolean {
   return q.type === '单选题' || q.type === '多选题';
 }
 
+function isCodeBlank(q: StudyQuestion): boolean {
+  return q.type === '代码填空题' && Boolean(q.codeSnippet) && (q.blanks?.length || 0) > 0;
+}
+
+function isObjective(q: StudyQuestion): boolean {
+  return isMcq(q) || isCodeBlank(q);
+}
+
 function arraysEqualAsSets(a: string[], b: string[]): boolean {
   if (a.length !== b.length) return false;
   const s = new Set(a);
   return b.every((x) => s.has(x));
+}
+
+function isObjectiveCorrect(q: StudyQuestion, practice: PracticeState): boolean {
+  if (isMcq(q)) {
+    const picked = practice.selectedOptions[q.id] || [];
+    return picked.length > 0 && arraysEqualAsSets(picked, q.answerKeys);
+  }
+  if (isCodeBlank(q)) {
+    return gradeQuestionBlanks(q, practice.blankAnswers?.[q.id]).allCorrect;
+  }
+  return false;
 }
 
 function isQuestionWrong(q: StudyQuestion, practice: PracticeState): boolean {
@@ -84,6 +109,10 @@ function isQuestionWrong(q: StudyQuestion, practice: PracticeState): boolean {
     if (!practice.submittedKeys[q.id]) return false;
     const picked = practice.selectedOptions[q.id] || [];
     return picked.length > 0 && !arraysEqualAsSets(picked, q.answerKeys);
+  }
+  if (isCodeBlank(q)) {
+    if (!practice.submittedKeys[q.id]) return false;
+    return !gradeQuestionBlanks(q, practice.blankAnswers?.[q.id]).allCorrect;
   }
   return practice.selfRatings[q.id] === 'missed' || practice.selfRatings[q.id] === 'fuzzy';
 }
@@ -122,7 +151,7 @@ export function MockExamBank({
   onQuizFocusChange,
 }: MockExamBankProps) {
   const [tab, setTab] = useState<BankTab>('papers');
-  const [paperScope, setPaperScope] = useState<'manuscript' | 'reference' | 'all'>('manuscript');
+  const [paperScope, setPaperScope] = useState<'all' | PaperGroup>('manuscript');
   const [paperQuery, setPaperQuery] = useState('');
   const [showShelfGrid, setShowShelfGrid] = useState(false);
   const [showTrend, setShowTrend] = useState(false);
@@ -140,9 +169,10 @@ export function MockExamBank({
   const [showHistoryMap, setShowHistoryMap] = useState<Record<string, boolean>>({});
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [capturingScreenshot, setCapturingScreenshot] = useState(false);
 
   const [customGroup, setCustomGroup] = useState<'all' | PaperGroup>('all');
-  const [customMcqOnly, setCustomMcqOnly] = useState(false);
+  const [customObjectiveOnly, setCustomObjectiveOnly] = useState(false);
   const [customCount, setCustomCount] = useState(20);
   const [customIds, setCustomIds] = useState<string[]>([]);
   const [adhocIds, setAdhocIds] = useState<string[] | null>(null);
@@ -153,10 +183,11 @@ export function MockExamBank({
 
   const sessionSalt = useMemo(() => getSessionShuffleSalt(), []);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const captureRef = useRef<HTMLDivElement | null>(null);
 
   const flashToast = (msg: string) => {
     setToastMsg(msg);
-    window.setTimeout(() => setToastMsg(null), 2200);
+    window.setTimeout(() => setToastMsg(null), 2600);
   };
 
   useEffect(() => {
@@ -215,10 +246,9 @@ export function MockExamBank({
       if (practice.doneKeys[q.id]) doneCount++;
       if (practice.bookmarkedKeys[q.id]) bookmarkCount++;
       if (isQuestionWrong(q, practice)) wrongCount++;
-      if (isMcq(q) && practice.submittedKeys[q.id]) {
+      if (isObjective(q) && practice.submittedKeys[q.id]) {
         objSubmitted++;
-        const picked = practice.selectedOptions[q.id] || [];
-        if (arraysEqualAsSets(picked, q.answerKeys)) objCorrect++;
+        if (isObjectiveCorrect(q, practice)) objCorrect++;
       }
       const due = practice.srsNextDue[q.id];
       if (due !== undefined && due <= nowTs) srsDueCount++;
@@ -249,7 +279,7 @@ export function MockExamBank({
 
   const generateCustomSprint = (
     grp: 'all' | PaperGroup = customGroup,
-    mcqOnly: boolean = customMcqOnly,
+    objOnly: boolean = customObjectiveOnly,
     cnt: number = customCount,
   ) => {
     let pool = dataset.questions.filter((q) => {
@@ -257,7 +287,7 @@ export function MockExamBank({
         const p = paperById.get(q.paperId);
         if (p?.group !== grp) return false;
       }
-      if (mcqOnly && !isMcq(q)) return false;
+      if (objOnly && !isObjective(q)) return false;
       return true;
     });
     pool = shufflePool(pool, Date.now());
@@ -336,6 +366,8 @@ export function MockExamBank({
             q.answerMarkdown.toLowerCase().includes(kw) ||
             q.moduleTag.toLowerCase().includes(kw) ||
             q.sectionTag.toLowerCase().includes(kw) ||
+            (q.codeSnippet?.filePath.toLowerCase().includes(kw) ?? false) ||
+            (q.codeSnippet?.template.toLowerCase().includes(kw) ?? false) ||
             q.evidence.some(
               (ev) => ev.docTitle.toLowerCase().includes(kw) || ev.quote.toLowerCase().includes(kw),
             ),
@@ -394,7 +426,7 @@ export function MockExamBank({
 
   const isLockedInstant =
     Boolean(currentQ) &&
-    isMcq(currentQ!) &&
+    isObjective(currentQ!) &&
     mode === 'instant' &&
     Boolean(practice.submittedKeys[currentQ!.id]) &&
     tab !== 'wrong' &&
@@ -473,6 +505,49 @@ export function MockExamBank({
     });
   };
 
+  const handleChangeBlank = (q: StudyQuestion, blankId: string, value: string) => {
+    onChangePractice((prev) => ({
+      ...prev,
+      blankAnswers: {
+        ...(prev.blankAnswers || {}),
+        [q.id]: {
+          ...(prev.blankAnswers?.[q.id] || {}),
+          [blankId]: value,
+        },
+      },
+    }));
+  };
+
+  const handleSubmitSingleBlank = (q: StudyQuestion) => {
+    const ans = practice.blankAnswers?.[q.id] || {};
+    const grade = gradeQuestionBlanks(q, ans);
+    if (grade.filled === 0) return;
+    const ok = grade.allCorrect;
+    onChangePractice((prev) => {
+      const srs = computeNextSrsDue(ok ? 'correct' : 'wrong', prev.srsStreak[q.id] || 0);
+      return {
+        ...prev,
+        submittedKeys: { ...prev.submittedKeys, [q.id]: true },
+        doneKeys: { ...prev.doneKeys, [q.id]: true },
+        srsNextDue: { ...prev.srsNextDue, [q.id]: srs.nextDue },
+        srsStreak: { ...prev.srsStreak, [q.id]: srs.nextStreak },
+        attemptHistory: {
+          ...prev.attemptHistory,
+          [q.id]: [
+            ...(prev.attemptHistory[q.id] || []),
+            {
+              ts: Date.now(),
+              mode,
+              round: activeRound,
+              blankSummary: `${grade.correctCount}/${grade.total}`,
+              isCorrect: ok,
+            },
+          ].slice(-12),
+        },
+      };
+    });
+  };
+
   const handleRateOpen = (q: StudyQuestion, rating: SelfRating) => {
     setRevealedKeys((r) => ({ ...r, [q.id]: true }));
     onChangePractice((prev) => {
@@ -500,23 +575,26 @@ export function MockExamBank({
     onChangePractice((prev) => {
       const nextSub = { ...prev.submittedKeys };
       const nextSel = { ...prev.selectedOptions };
+      const nextBlank = { ...(prev.blankAnswers || {}) };
       const nextRate = { ...prev.selfRatings };
       const nextDone = { ...prev.doneKeys };
       delete nextSub[currentQ.id];
       delete nextSel[currentQ.id];
+      delete nextBlank[currentQ.id];
       delete nextRate[currentQ.id];
       delete nextDone[currentQ.id];
       return {
         ...prev,
         submittedKeys: nextSub,
         selectedOptions: nextSel,
+        blankAnswers: nextBlank,
         selfRatings: nextRate,
         doneKeys: nextDone,
       };
     });
     setRetryNonceMap((prev) => ({ ...prev, [currentQ.id]: (prev[currentQ.id] || 0) + 1 }));
     setRevealedKeys((prev) => ({ ...prev, [currentQ.id]: false }));
-    flashToast('已重置当前题目并重新乱序选项');
+    flashToast(isCodeBlank(currentQ) ? '已清空填空并重置当前题目' : '已重置当前题目并重新乱序选项');
   };
 
   const handleSubmitQueue = () => {
@@ -533,12 +611,21 @@ export function MockExamBank({
       const wrongIds: string[] = [];
 
       for (const q of visibleQuestions) {
-        if (isMcq(q)) {
+        if (isObjective(q)) {
           objTotal++;
-          const picked = prev.selectedOptions[q.id] || [];
           nextSub[q.id] = true;
-          if (picked.length > 0) nextDone[q.id] = true;
-          const ok = arraysEqualAsSets(picked, q.answerKeys);
+          let hasAnswer = false;
+          let ok = false;
+          if (isMcq(q)) {
+            const picked = prev.selectedOptions[q.id] || [];
+            hasAnswer = picked.length > 0;
+            ok = arraysEqualAsSets(picked, q.answerKeys);
+          } else if (isCodeBlank(q)) {
+            const g = gradeQuestionBlanks(q, prev.blankAnswers?.[q.id]);
+            hasAnswer = g.filled > 0;
+            ok = g.allCorrect;
+          }
+          if (hasAnswer) nextDone[q.id] = true;
           if (ok) objCorrect++;
           else wrongIds.push(q.id);
           const srs = computeNextSrsDue(ok ? 'correct' : 'wrong', prev.srsStreak[q.id] || 0);
@@ -605,6 +692,7 @@ export function MockExamBank({
         ...prev,
         doneKeys: prune(prev.doneKeys),
         selectedOptions: prune(prev.selectedOptions),
+        blankAnswers: prune(prev.blankAnswers || {}),
         submittedKeys: prune(prev.submittedKeys),
         selfRatings: prune(prev.selfRatings),
         paperRounds: nextRounds,
@@ -617,6 +705,38 @@ export function MockExamBank({
     });
     setCurrentIdx(0);
     flashToast(`已开启第 ${activeRound + 1} 轮重刷`);
+  };
+
+  const handleCopyQuestionScreenshot = () => {
+    if (!currentQ || capturingScreenshot) return;
+    setCapturingScreenshot(true);
+
+    const prepareAndGetNode = async (): Promise<HTMLElement | null> => {
+      await new Promise<void>((resolve) =>
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())),
+      );
+      return captureRef.current;
+    };
+
+    const cleanup = () => {
+      setCapturingScreenshot(false);
+    };
+
+    void copyElementScreenshotToClipboard(
+      prepareAndGetNode,
+      cleanup,
+      `${currentQ.id}-题目与作答.png`,
+    )
+      .then((outcome) => {
+        if (outcome === 'copied') {
+          flashToast('已复制题目与作答截图到剪贴板，不含解析，可直接粘贴');
+        } else {
+          flashToast('当前浏览器未开放图片剪贴板写入，已改为下载 PNG 截图');
+        }
+      })
+      .catch(() => {
+        flashToast('截图生成失败，请刷新页面后重试');
+      });
   };
 
   useEffect(() => {
@@ -654,19 +774,18 @@ export function MockExamBank({
     let correct = 0;
     let wrong = 0;
     let fuzzy = 0;
-    let mcqDone = 0;
-    let mcqTotal = 0;
+    let objDone = 0;
+    let objTotal = 0;
     let openDone = 0;
     let openTotal = 0;
 
     for (const q of visibleQuestions) {
-      if (isMcq(q)) {
-        mcqTotal++;
+      if (isObjective(q)) {
+        objTotal++;
         if (practice.submittedKeys[q.id]) {
           done++;
-          mcqDone++;
-          const picked = practice.selectedOptions[q.id] || [];
-          if (arraysEqualAsSets(picked, q.answerKeys)) correct++;
+          objDone++;
+          if (isObjectiveCorrect(q, practice)) correct++;
           else wrong++;
         }
       } else {
@@ -683,7 +802,7 @@ export function MockExamBank({
     }
     const liveAcc = done > 0 ? Math.round((correct / done) * 100) : null;
     const totalPct = visibleQuestions.length > 0 ? Math.round((done / visibleQuestions.length) * 100) : 0;
-    return { done, correct, wrong, fuzzy, mcqDone, mcqTotal, openDone, openTotal, liveAcc, totalPct };
+    return { done, correct, wrong, fuzzy, objDone, objTotal, openDone, openTotal, liveAcc, totalPct };
   }, [visibleQuestions, practice]);
 
   const handleExportBackup = () => {
@@ -717,9 +836,9 @@ export function MockExamBank({
   const handleCopyPrompt = async () => {
     if (!currentQ) return;
     const ev = currentQ.evidence[0];
-    const prompt = `请精讲以下卫星容错控制论文考题：\n题号：${currentQ.id}（${currentQ.paperCode}）\n标题：${currentQ.title}\n题干：${currentQ.stemMarkdown}${
-      ev ? `\n原文出处：${ev.docTitle} P${ev.page}\n原文引句："${ev.quote}"` : ''
-    }`;
+    const prompt = `请精讲以下卫星动力论文与代码考题：\n题号：${currentQ.id}（${currentQ.paperCode}）\n标题：${currentQ.title}\n题干：${currentQ.stemMarkdown}${
+      currentQ.codeSnippet ? `\n代码片段 (${currentQ.codeSnippet.filePath}):\n${currentQ.codeSnippet.template}` : ''
+    }${ev ? `\n原文出处：${ev.docTitle} P${ev.page}\n原文引句："${ev.quote}"` : ''}`;
     try {
       await navigator.clipboard.writeText(prompt);
       flashToast('已复制 AI 精讲提问词');
@@ -731,7 +850,10 @@ export function MockExamBank({
   const recentSubmissions = practice.paperSubmissions.slice(-8);
   const mcqTotal =
     (dataset.summary.typeCounts['单选题'] || 0) + (dataset.summary.typeCounts['多选题'] || 0);
-  const openTotal = dataset.summary.totalQuestions - mcqTotal;
+  const blankTotal = dataset.summary.typeCounts['代码填空题'] || 0;
+  const openTotal = dataset.summary.totalQuestions - mcqTotal - blankTotal;
+  const codePaperCount =
+    dataset.summary.codePaperCount ?? dataset.papers.filter((p) => p.group === 'code').length;
 
   const renderAnswerSheet = (onAfterSelect?: () => void) => (
     <div className="sheet-card">
@@ -778,7 +900,7 @@ export function MockExamBank({
         </div>
         <div className="sheet-progress__meta num">
           <span>
-            选择 {queueStats.mcqDone}/{queueStats.mcqTotal}
+            客观 {queueStats.objDone}/{queueStats.objTotal}
           </span>
           <span>
             解答 {queueStats.openDone}/{queueStats.openTotal}
@@ -789,17 +911,22 @@ export function MockExamBank({
       <div className="sheet-grid">
         {visibleQuestions.map((q, idx) => {
           const picked = practice.selectedOptions[q.id] || [];
+          const blankGrade = isCodeBlank(q)
+            ? gradeQuestionBlanks(q, practice.blankAnswers?.[q.id])
+            : null;
           const submitted = Boolean(practice.submittedKeys[q.id]);
           const rt = practice.selfRatings[q.id];
           const hasDraft = Boolean(practice.selfDrafts[q.id]?.trim());
-          const isOk = isMcq(q)
-            ? submitted && arraysEqualAsSets(picked, q.answerKeys)
+          const isOk = isObjective(q)
+            ? submitted && isObjectiveCorrect(q, practice)
             : rt === 'mastered';
-          const isWrong = isMcq(q)
-            ? submitted && !arraysEqualAsSets(picked, q.answerKeys)
+          const isWrong = isObjective(q)
+            ? submitted && !isObjectiveCorrect(q, practice)
             : rt === 'missed';
-          const isFuzzy = !isMcq(q) && rt === 'fuzzy';
-          const isPending = isMcq(q) && !submitted && picked.length > 0;
+          const isFuzzy = !isObjective(q) && rt === 'fuzzy';
+          const isPending =
+            !submitted &&
+            ((isMcq(q) && picked.length > 0) || (Boolean(blankGrade) && (blankGrade?.filled || 0) > 0));
           const isDraftOnly = !isOk && !isWrong && !isFuzzy && !isPending && hasDraft;
           const isCur = idx === currentIdx;
 
@@ -899,6 +1026,44 @@ export function MockExamBank({
     </div>
   );
 
+  // Prepare per-question computed state for currentQ
+  const mcqState = useMemo(() => {
+    if (!currentQ || !isMcq(currentQ) || !shuffledBundle) return null;
+    const picked = practice.selectedOptions[currentQ.id] || [];
+    const submitted = Boolean(practice.submittedKeys[currentQ.id]);
+    const isCorrect = submitted && arraysEqualAsSets(picked, currentQ.answerKeys);
+    const showGraded = (mode === 'instant' && submitted) || Boolean(revealedKeys[currentQ.id]);
+    const displayAnswerKeys = currentQ.answerKeys
+      .map((k) => shuffledBundle.origToDisplay[k] || k)
+      .sort()
+      .join('');
+    const displayPickedKeys = picked
+      .map((k) => shuffledBundle.origToDisplay[k] || k)
+      .sort()
+      .join('');
+    const remappedAnswerMd = shuffledBundle.isShuffled
+      ? remapShuffledAnswerMarkdown(currentQ.answerMarkdown, shuffledBundle.origToDisplay)
+      : currentQ.answerMarkdown;
+    return {
+      picked,
+      submitted,
+      isCorrect,
+      showGraded,
+      displayAnswerKeys,
+      displayPickedKeys,
+      remappedAnswerMd,
+    };
+  }, [currentQ, shuffledBundle, practice.selectedOptions, practice.submittedKeys, mode, revealedKeys]);
+
+  const blankState = useMemo(() => {
+    if (!currentQ || !isCodeBlank(currentQ)) return null;
+    const values = practice.blankAnswers?.[currentQ.id] || {};
+    const grade = gradeQuestionBlanks(currentQ, values);
+    const submitted = Boolean(practice.submittedKeys[currentQ.id]);
+    const showGraded = (mode === 'instant' && submitted) || Boolean(revealedKeys[currentQ.id]);
+    return { values, grade, submitted, showGraded };
+  }, [currentQ, practice.blankAnswers, practice.submittedKeys, mode, revealedKeys]);
+
   return (
     <div className="bank-layout">
       <ToastNotice message={toastMsg} />
@@ -908,7 +1073,7 @@ export function MockExamBank({
         <div className="page-header__main">
           <h1>在线刷题</h1>
           <p className="page-header__sub">
-            主论文分章与 36 篇参考文献共 {dataset.summary.totalPapers} 套卷 {dataset.summary.totalQuestions} 题 · 选择 {mcqTotal} + 证明与文献分析 {openTotal}，附 {dataset.summary.totalEvidenceImages} 张加密高亮原文截图。
+            覆盖重写主稿与全 9 张插图、MATLAB 与 R 全套代码以及 {dataset.summary.referencePaperCount} 篇参考文献，共 {dataset.summary.totalPapers} 套卷 {dataset.summary.totalQuestions} 题（选择 {mcqTotal}、代码填空 {blankTotal}、证明与文献分析 {openTotal}），附 {dataset.summary.totalEvidenceImages} 张加密高亮截图。
           </p>
         </div>
         <div className="page-header__meta">
@@ -933,7 +1098,7 @@ export function MockExamBank({
             <span>导入备份</span>
           </button>
           <UsageTipPopover
-            summary="单题刷题卡片配右侧常驻答题卡，支持即时判分与整卷模考计时双模式。键盘 A–D 或 1–4 快速作答，左右方向键切换题目，每道题下方附加密高亮 PDF 原文截图。"
+            summary="单题刷题卡片配右侧常驻答题卡，支持选择、代码填空与证明推导三类作答，点击顶部“截图复制”可直接将题目、选项与个人作答（不含解析）复制为图片到剪贴板粘贴。"
             meta={`${dataset.summary.totalPapers} 卷 · ${dataset.summary.totalQuestions} 题 · ${dataset.summary.totalEvidenceImages} 张高亮截图`}
           />
           <input
@@ -952,7 +1117,7 @@ export function MockExamBank({
           <span className="kpi-card__label">题库总规模</span>
           <strong className="kpi-card__val mono">{dataset.summary.totalQuestions}</strong>
           <span className="kpi-card__sub">
-            {dataset.summary.totalPapers} 套卷 · 选 {mcqTotal} · 解 {openTotal}
+            {dataset.summary.totalPapers} 套卷 · 选 {mcqTotal} · 填 {blankTotal} · 解 {openTotal}
           </span>
         </div>
         <div className="kpi-card">
@@ -983,7 +1148,9 @@ export function MockExamBank({
         <div className="kpi-card">
           <span className="kpi-card__label">高亮原文截图</span>
           <strong className="kpi-card__val mono">{dataset.summary.totalEvidenceImages}</strong>
-          <span className="kpi-card__sub">主稿与 {dataset.summary.referencePaperCount} 篇文献</span>
+          <span className="kpi-card__sub">
+            主稿 9 图、{codePaperCount} 代码卷与 {dataset.summary.referencePaperCount} 文献
+          </span>
         </div>
       </section>
 
@@ -1099,7 +1266,7 @@ export function MockExamBank({
         )}
       </div>
 
-      {/* Paper Picker Bar (Prev / PaperCombobox / Next + Toggle 42-Paper Shelf) */}
+      {/* Paper Picker Bar */}
       {tab === 'papers' && (
         <div className="paper-picker-bar">
           <div className="paper-picker-nav">
@@ -1155,19 +1322,24 @@ export function MockExamBank({
             onClick={() => setShowShelfGrid((v) => !v)}
           >
             <Layers size={14} aria-hidden="true" />
-            <span>{showShelfGrid ? '收起 42 卷卡片网格' : '展开 42 卷卡片网格'}</span>
+            <span>
+              {showShelfGrid
+                ? `收起 ${dataset.papers.length} 卷卡片网格`
+                : `展开 ${dataset.papers.length} 卷卡片网格`}
+            </span>
           </button>
         </div>
       )}
 
-      {/* Collapsible 42-Paper Grid Shelf */}
+      {/* Collapsible Paper Grid Shelf */}
       {tab === 'papers' && showShelfGrid && (
-        <section className="panel paper-shelf" aria-label="42 套论文与参考文献题库网格">
+        <section className="panel paper-shelf" aria-label="论文、代码与参考文献题库网格">
           <div className="paper-shelf__head">
             <div className="chip-row" role="tablist">
               {(
                 [
-                  { id: 'manuscript', label: `主论文分章 (${dataset.summary.manuscriptPaperCount})` },
+                  { id: 'manuscript', label: `主论文与九图 (${dataset.summary.manuscriptPaperCount})` },
+                  { id: 'code', label: `仿真与 R 代码 (${codePaperCount})` },
                   { id: 'reference', label: `参考文献 (${dataset.summary.referencePaperCount})` },
                   { id: 'all', label: `全部 (${dataset.summary.totalPapers})` },
                 ] as Array<{ id: 'all' | PaperGroup; label: string }>
@@ -1187,7 +1359,7 @@ export function MockExamBank({
             <input
               type="search"
               className="paper-filter-input"
-              placeholder="筛选卷名、作者或关键词…"
+              placeholder="筛选卷名、文件名、作者或关键词…"
               value={paperQuery}
               onChange={(e) => setPaperQuery(e.target.value)}
             />
@@ -1241,9 +1413,10 @@ export function MockExamBank({
             <div className="btn-group">
               {(
                 [
-                  { id: 'all', label: '全库 42 卷' },
-                  { id: 'manuscript', label: '仅主论文 6 卷' },
-                  { id: 'reference', label: '仅参考文献 36 卷' },
+                  { id: 'all', label: `全库 ${dataset.papers.length} 卷` },
+                  { id: 'manuscript', label: `主论文与九图 ${dataset.summary.manuscriptPaperCount} 卷` },
+                  { id: 'code', label: `仿真与 R 代码 ${codePaperCount} 卷` },
+                  { id: 'reference', label: `参考文献 ${dataset.summary.referencePaperCount} 卷` },
                 ] as Array<{ id: 'all' | PaperGroup; label: string }>
               ).map((g) => (
                 <button
@@ -1252,19 +1425,19 @@ export function MockExamBank({
                   className={customGroup === g.id ? 'chip chip--active chip--sm' : 'chip chip--sm'}
                   onClick={() => {
                     setCustomGroup(g.id);
-                    generateCustomSprint(g.id, customMcqOnly, customCount);
+                    generateCustomSprint(g.id, customObjectiveOnly, customCount);
                   }}
                 >
                   {g.label}
                 </button>
               ))}
               <ToggleSwitch
-                checked={customMcqOnly}
+                checked={customObjectiveOnly}
                 onChange={(v) => {
-                  setCustomMcqOnly(v);
+                  setCustomObjectiveOnly(v);
                   generateCustomSprint(customGroup, v, customCount);
                 }}
-                label="仅选择题"
+                label="仅选择与填空"
               />
               {[10, 20, 30, 0].map((cnt) => (
                 <button
@@ -1273,7 +1446,7 @@ export function MockExamBank({
                   className={customCount === cnt ? 'chip chip--active chip--sm' : 'chip chip--sm'}
                   onClick={() => {
                     setCustomCount(cnt);
-                    generateCustomSprint(customGroup, customMcqOnly, cnt);
+                    generateCustomSprint(customGroup, customObjectiveOnly, cnt);
                   }}
                 >
                   {cnt === 0 ? '全部' : `${cnt} 题`}
@@ -1353,24 +1526,26 @@ export function MockExamBank({
       {tab !== 'search' && (
         <div className="type-filter-bar">
           <ScrollStrip role="group" ariaLabel="按题型筛选" className="type-filter-bar__strip">
-            {(['ALL', '单选题', '多选题', '证明推导题', '文献分析题'] as const).map((t) => {
-              const cnt =
-                t === 'ALL' ? baseQueue.length : baseQueue.filter((q) => q.type === t).length;
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  className={typeFilter === t ? 'chip chip--active chip--sm' : 'chip chip--sm'}
-                  onClick={() => {
-                    setTypeFilter(t);
-                    setCurrentIdx(0);
-                  }}
-                >
-                  <span>{t === 'ALL' ? '全部题型' : t}</span>
-                  <span className="chip__count num">{cnt}</span>
-                </button>
-              );
-            })}
+            {(['ALL', '单选题', '多选题', '代码填空题', '证明推导题', '文献分析题'] as const).map(
+              (t) => {
+                const cnt =
+                  t === 'ALL' ? baseQueue.length : baseQueue.filter((q) => q.type === t).length;
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    className={typeFilter === t ? 'chip chip--active chip--sm' : 'chip chip--sm'}
+                    onClick={() => {
+                      setTypeFilter(t);
+                      setCurrentIdx(0);
+                    }}
+                  >
+                    <span>{t === 'ALL' ? '全部题型' : t}</span>
+                    <span className="chip__count num">{cnt}</span>
+                  </button>
+                );
+              },
+            )}
             <select
               className="select-input"
               aria-label="按难度筛选"
@@ -1410,7 +1585,7 @@ export function MockExamBank({
           <input
             type="search"
             className="search-input"
-            placeholder="输入题号、定理名、原文英文短语、作者名或技术关键词，例如：Theorem 1、Cauchy、Polyakov、PWPF、fixed-time…"
+            placeholder="输入题号、定理名、代码文件名、R 绘图函数或原文关键词，例如：Theorem 3、ca_sim.m、fig6_pareto、primer vector…"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
           />
@@ -1479,103 +1654,158 @@ export function MockExamBank({
         /* DS-Exam-Studio Two-Column Single-Question Quiz Workbench */
         <div className="quiz-layout">
           <section className="quiz-main" aria-label="当前刷题作答区">
-            <header className="quiz-card-head">
-              <div className="badge-row">
-                {adhocIds && <span className="badge badge--warning">错题定向重刷</span>}
-                <span className="badge badge--ink mono">{currentQ.id}</span>
-                <span className="badge badge--accent mono">{currentQ.paperCode}</span>
-                <span className="badge num">第 {activeRound} 轮</span>
-                <span className="badge">{currentQ.type}</span>
-                <span className="badge">{currentQ.difficulty}</span>
-                <span className="badge">{currentQ.moduleTag}</span>
-                {currentQPaper && <span className="badge">{currentQPaper.authors}</span>}
-              </div>
-
-              <div className="btn-group">
-                <button
-                  type="button"
-                  className={practice.bookmarkedKeys[currentQ.id] ? 'icon-btn icon-btn--active' : 'icon-btn'}
-                  aria-pressed={Boolean(practice.bookmarkedKeys[currentQ.id])}
-                  title={practice.bookmarkedKeys[currentQ.id] ? '取消收藏' : '收藏此题'}
-                  onClick={() =>
-                    onChangePractice((prev) => ({
-                      ...prev,
-                      bookmarkedKeys: {
-                        ...prev.bookmarkedKeys,
-                        [currentQ.id]: !prev.bookmarkedKeys[currentQ.id],
-                      },
-                    }))
-                  }
-                >
-                  <Star
-                    size={16}
-                    fill={practice.bookmarkedKeys[currentQ.id] ? 'currentColor' : 'none'}
-                    aria-hidden="true"
-                  />
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  title="重做此题并重新乱序选项"
-                  onClick={handleRedoCurrent}
-                >
-                  <RotateCcw size={15} aria-hidden="true" />
-                </button>
-              </div>
-            </header>
-
-            {/* Original Question Card */}
-            <div className="role-card role-card--question">
-              <div className="role-card__meta">
+            {/* Capture Region: Header + Question + Figure + Options / Code Blanks / My Draft (STRICTLY NO EXPLANATION OR ANSWER REVEAL) */}
+            <div
+              ref={captureRef}
+              className={
+                capturingScreenshot
+                  ? 'quiz-capture-zone quiz-capture-zone--active'
+                  : 'quiz-capture-zone'
+              }
+            >
+              <header className="quiz-card-head">
                 <div className="badge-row">
-                  <span className="badge badge--ink num">
-                    原题 · 第 {currentIdx + 1} / {visibleQuestions.length} 题
-                  </span>
-                  {isMcq(currentQ) && (
-                    <span className="badge">
-                      <Shuffle size={12} aria-hidden="true" />
-                      {shuffledBundle?.isShuffled ? '选项已自动乱序' : '原题选项顺序'}
-                    </span>
-                  )}
+                  {adhocIds && <span className="badge badge--warning">错题定向重刷</span>}
+                  <span className="badge badge--ink mono">{currentQ.id}</span>
+                  <span className="badge badge--accent mono">{currentQ.paperCode}</span>
+                  <span className="badge num">第 {activeRound} 轮</span>
+                  <span className="badge">{currentQ.type}</span>
+                  <span className="badge">{currentQ.difficulty}</span>
+                  <span className="badge">{currentQ.moduleTag}</span>
+                  {currentQPaper && <span className="badge">{currentQPaper.authors}</span>}
                 </div>
-                <span className="kbd-tip">快捷键：A–D / 1–4 作答 · ← / → 切题</span>
+
+                <div className="btn-group" data-capture-ignore="true">
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--xs"
+                    disabled={capturingScreenshot}
+                    title="截取当前题目、选项与个人作答（不含解析），直接复制到剪贴板"
+                    onClick={handleCopyQuestionScreenshot}
+                  >
+                    <Camera size={14} aria-hidden="true" />
+                    <span>{capturingScreenshot ? '截图中…' : '截图复制'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={
+                      practice.bookmarkedKeys[currentQ.id] ? 'icon-btn icon-btn--active' : 'icon-btn'
+                    }
+                    aria-pressed={Boolean(practice.bookmarkedKeys[currentQ.id])}
+                    title={practice.bookmarkedKeys[currentQ.id] ? '取消收藏' : '收藏此题'}
+                    onClick={() =>
+                      onChangePractice((prev) => ({
+                        ...prev,
+                        bookmarkedKeys: {
+                          ...prev.bookmarkedKeys,
+                          [currentQ.id]: !prev.bookmarkedKeys[currentQ.id],
+                        },
+                      }))
+                    }
+                  >
+                    <Star
+                      size={16}
+                      fill={practice.bookmarkedKeys[currentQ.id] ? 'currentColor' : 'none'}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    title="重做此题"
+                    onClick={handleRedoCurrent}
+                  >
+                    <RotateCcw size={15} aria-hidden="true" />
+                  </button>
+                </div>
+              </header>
+
+              {/* Original Question Card */}
+              <div className="role-card role-card--question">
+                <div className="role-card__meta">
+                  <div className="badge-row">
+                    <span className="badge badge--ink num">
+                      原题 · 第 {currentIdx + 1} / {visibleQuestions.length} 题
+                    </span>
+                    {isMcq(currentQ) && (
+                      <span className="badge">
+                        <Shuffle size={12} aria-hidden="true" />
+                        {shuffledBundle?.isShuffled ? '选项已自动乱序' : '原题选项顺序'}
+                      </span>
+                    )}
+                    {isCodeBlank(currentQ) && (
+                      <span className="badge mono">{currentQ.blanks?.length || 0} 处关键填空</span>
+                    )}
+                  </div>
+                  <span className="kbd-tip" data-capture-ignore="true">
+                    {isCodeBlank(currentQ)
+                      ? '快捷键：Enter 跳至下一空或判分 · ← / → 切题'
+                      : '快捷键：A–D / 1–4 作答 · ← / → 切题'}
+                  </span>
+                </div>
+
+                <h2 className="q-card__title">
+                  <RichMathMarkdown content={currentQ.title} inline />
+                </h2>
+                <div className="q-card__stem">
+                  <RichMathMarkdown content={currentQ.stemMarkdown} />
+                </div>
+
+                {/* Embedded Question Figure for Figure & R-Plotting Questions */}
+                {currentQ.questionFigure && (
+                  <figure className="q-figure-box">
+                    <button
+                      type="button"
+                      className="q-figure-btn"
+                      onClick={() => {
+                        const qf = currentQ.questionFigure!;
+                        onZoomEvidence({
+                          sourceKind: 'manuscript',
+                          docCode: currentQ.paperCode,
+                          docTitle: qf.caption,
+                          page: currentQ.evidence[0]?.page || 1,
+                          totalPages: currentQ.evidence[0]?.totalPages || 39,
+                          section: currentQ.sectionTag,
+                          quote: qf.caption,
+                          whyRelevant: currentQ.title,
+                          imageUrl: qf.imageUrl,
+                          imageWidth: qf.imageWidth,
+                          imageHeight: qf.imageHeight,
+                        });
+                      }}
+                      aria-label={`放大查看插图：${currentQ.questionFigure.caption}`}
+                    >
+                      <EncryptedImage
+                        src={currentQ.questionFigure.imageUrl}
+                        alt={currentQ.questionFigure.caption}
+                        width={currentQ.questionFigure.imageWidth || undefined}
+                        height={currentQ.questionFigure.imageHeight || undefined}
+                        eager
+                        fetchPriority="high"
+                        className="q-figure-img"
+                      />
+                      <span className="evidence-figure__zoom" data-capture-ignore="true">
+                        <Maximize2 size={13} aria-hidden="true" />
+                        <span>点击放大查看高清插图</span>
+                      </span>
+                    </button>
+                    <figcaption className="q-figure-cap">
+                      <RichMathMarkdown content={currentQ.questionFigure.caption} inline />
+                    </figcaption>
+                  </figure>
+                )}
               </div>
 
-              <h2 className="q-card__title">
-                <RichMathMarkdown content={currentQ.title} inline />
-              </h2>
-              <div className="q-card__stem">
-                <RichMathMarkdown content={currentQ.stemMarkdown} />
-              </div>
-            </div>
-
-            {/* MCQ Options */}
-            {isMcq(currentQ) && shuffledBundle && (() => {
-              const picked = practice.selectedOptions[currentQ.id] || [];
-              const submitted = Boolean(practice.submittedKeys[currentQ.id]);
-              const isCorrect = submitted && arraysEqualAsSets(picked, currentQ.answerKeys);
-              const showGraded =
-                (mode === 'instant' && submitted) || Boolean(revealedKeys[currentQ.id]);
-              const displayAnswerKeys = currentQ.answerKeys
-                .map((k) => shuffledBundle.origToDisplay[k] || k)
-                .sort()
-                .join('');
-              const displayPickedKeys = picked
-                .map((k) => shuffledBundle.origToDisplay[k] || k)
-                .sort()
-                .join('');
-              const remappedAnswerMd = shuffledBundle.isShuffled
-                ? remapShuffledAnswerMarkdown(currentQ.answerMarkdown, shuffledBundle.origToDisplay)
-                : currentQ.answerMarkdown;
-
-              return (
+              {/* MCQ Options (Inside Capture Zone: shows ONLY options + user selection when capturing) */}
+              {isMcq(currentQ) && shuffledBundle && mcqState && (
                 <div className="option-list" role="group" aria-label="题目选项">
                   {shuffledBundle.entries.map((entry) => {
-                    const isChosen = picked.includes(entry.originalKey);
+                    const isChosen = mcqState.picked.includes(entry.originalKey);
                     const isRightOpt = currentQ.answerKeys.includes(entry.originalKey);
+                    const visualGraded = mcqState.showGraded && !capturingScreenshot;
                     let cls = 'option-card';
-                    if (showGraded && isRightOpt) cls += ' option-card--correct';
-                    else if (showGraded && isChosen && !isRightOpt) cls += ' option-card--wrong';
+                    if (visualGraded && isRightOpt) cls += ' option-card--correct';
+                    else if (visualGraded && isChosen && !isRightOpt) cls += ' option-card--wrong';
                     else if (isChosen) cls += ' option-card--selected';
 
                     return (
@@ -1591,12 +1821,15 @@ export function MockExamBank({
                         <span className="option-card__text">
                           <RichMathMarkdown content={entry.item.text} inline />
                         </span>
-                        {showGraded && isRightOpt && (
+                        {capturingScreenshot && isChosen && (
+                          <span className="option-card__picked-tag">我的作答</span>
+                        )}
+                        {visualGraded && isRightOpt && (
                           <span className="option-card__status option-card__status--ok">
                             <CheckCircle2 size={18} aria-hidden="true" />
                           </span>
                         )}
-                        {showGraded && isChosen && !isRightOpt && (
+                        {visualGraded && isChosen && !isRightOpt && (
                           <span className="option-card__status option-card__status--err">
                             <XCircle size={18} aria-hidden="true" />
                           </span>
@@ -1605,93 +1838,157 @@ export function MockExamBank({
                     );
                   })}
 
-                  {currentQ.type === '多选题' && mode === 'instant' && !submitted && (
-                    <div className="btn-group">
-                      <button
-                        type="button"
-                        className="btn btn--primary btn--sm"
-                        disabled={picked.length === 0}
-                        onClick={() => handleSubmitSingleMcq(currentQ)}
-                      >
-                        提交多选题判分
-                      </button>
-                      <span className="section-hint">多选题请勾选全部正确项后点击判分</span>
-                    </div>
-                  )}
-
-                  {isLockedInstant && (
-                    <div className="option-lock-bar" role="status">
-                      <span className={isCorrect ? 'badge badge--success' : 'badge badge--error'}>
-                        {isCorrect
-                          ? `已判正确锁定 · 选 ${displayPickedKeys}`
-                          : `已判错锁定 · 选 ${displayPickedKeys} · 正确 ${displayAnswerKeys}`}
+                  {capturingScreenshot && (
+                    <div className="capture-answer-strip">
+                      <strong>我的作答：</strong>
+                      <span className="capture-answer-chip mono">
+                        {mcqState.displayPickedKeys ? `已选 ${mcqState.displayPickedKeys}` : '尚未选择'}
                       </span>
-                      <button type="button" className="btn btn--ghost btn--xs" onClick={handleRedoCurrent}>
-                        <RotateCcw size={13} aria-hidden="true" />
-                        <span>重做并乱序</span>
-                      </button>
-                    </div>
-                  )}
-
-                  {!showGraded && (
-                    <div>
-                      <button
-                        type="button"
-                        className="btn btn--ghost btn--sm"
-                        onClick={() =>
-                          setRevealedKeys((prev) => ({ ...prev, [currentQ.id]: true }))
-                        }
-                      >
-                        <Eye size={14} aria-hidden="true" />
-                        <span>提前查看答案与解析</span>
-                      </button>
-                    </div>
-                  )}
-
-                  {showGraded && (
-                    <div className="role-card role-card--answer">
-                      <div className="role-card__meta">
-                        <span className="badge badge--success">标准答案与精讲解析</span>
-                        <span className="badge badge--success mono">
-                          当前正确项 {displayAnswerKeys}
-                          {shuffledBundle.isShuffled ? ` · 原卷 ${currentQ.answerKeys.join('')}` : ''}
-                        </span>
-                      </div>
-                      <RichMathMarkdown content={remappedAnswerMd} />
                     </div>
                   )}
                 </div>
-              );
-            })()}
+              )}
 
-            {/* Open / Proof Question Area */}
-            {!isMcq(currentQ) && (
-              <div className="practice-draft-wrap">
-                <div className="practice-draft-head">
-                  <span className="section-hint">推导与分析草稿区 · 自动保存于本地</span>
-                  {practice.selfRatings[currentQ.id] === 'mastered' ? (
-                    <span className="badge badge--success">✓ 已掌握</span>
-                  ) : practice.selfRatings[currentQ.id] === 'fuzzy' ? (
-                    <span className="badge badge--warning">~ 有点模糊</span>
-                  ) : practice.selfRatings[currentQ.id] === 'missed' ? (
-                    <span className="badge badge--error">✕ 不会，已入错题</span>
-                  ) : null}
-                </div>
-
-                <textarea
-                  className="textarea"
-                  rows={4}
-                  placeholder="在此先梳理核心推导步骤、Lyapunov 函数结构、不等式放缩或文献对比要点…"
-                  value={practice.selfDrafts[currentQ.id] || ''}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    onChangePractice((prev) => ({
-                      ...prev,
-                      selfDrafts: { ...prev.selfDrafts, [currentQ.id]: val },
-                    }));
-                  }}
+              {/* Code Fill-in-the-Blank Block (Inside Capture Zone: hides grading/answers when capturing) */}
+              {isCodeBlank(currentQ) && blankState && currentQ.codeSnippet && currentQ.blanks && (
+                <CodeFillBlankBlock
+                  questionId={currentQ.id}
+                  snippet={currentQ.codeSnippet}
+                  blanks={currentQ.blanks}
+                  values={blankState.values}
+                  grade={blankState.grade}
+                  submitted={blankState.submitted}
+                  showGraded={blankState.showGraded}
+                  locked={isLockedInstant}
+                  capturing={capturingScreenshot}
+                  mode={mode}
+                  onChangeBlank={(blankId, value) => handleChangeBlank(currentQ, blankId, value)}
+                  onSubmit={() => handleSubmitSingleBlank(currentQ)}
+                  onRedo={handleRedoCurrent}
+                  onRevealAnswer={() =>
+                    setRevealedKeys((prev) => ({ ...prev, [currentQ.id]: true }))
+                  }
                 />
+              )}
 
+              {/* Open / Proof Draft Area (Inside Capture Zone: expands to full non-clipping text when capturing) */}
+              {!isObjective(currentQ) && (
+                <div className="practice-draft-wrap">
+                  <div className="practice-draft-head" data-capture-ignore="true">
+                    <span className="section-hint">推导与分析草稿区 · 自动保存于本地</span>
+                    {practice.selfRatings[currentQ.id] === 'mastered' ? (
+                      <span className="badge badge--success">✓ 已掌握</span>
+                    ) : practice.selfRatings[currentQ.id] === 'fuzzy' ? (
+                      <span className="badge badge--warning">~ 有点模糊</span>
+                    ) : practice.selfRatings[currentQ.id] === 'missed' ? (
+                      <span className="badge badge--error">✕ 不会，已入错题</span>
+                    ) : null}
+                  </div>
+
+                  {capturingScreenshot ? (
+                    <div className="capture-draft-box">
+                      <div className="capture-draft-box__head">我的作答</div>
+                      <div className="capture-draft-box__body">
+                        {practice.selfDrafts[currentQ.id]?.trim()
+                          ? practice.selfDrafts[currentQ.id]
+                          : '暂未填写作答草稿'}
+                      </div>
+                    </div>
+                  ) : (
+                    <textarea
+                      className="textarea"
+                      rows={4}
+                      placeholder="在此梳理核心推导步骤、Lyapunov 函数结构、不等式放缩、图表规律或文献对比要点…"
+                      value={practice.selfDrafts[currentQ.id] || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        onChangePractice((prev) => ({
+                          ...prev,
+                          selfDrafts: { ...prev.selfDrafts, [currentQ.id]: val },
+                        }));
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* ===== BELOW THIS LINE: STRICTLY EXCLUDED FROM SCREENSHOTS ===== */}
+
+            {/* MCQ Submission, Lock Bar & Explanation */}
+            {isMcq(currentQ) && shuffledBundle && mcqState && (
+              <div className="quiz-answer-zone">
+                {currentQ.type === '多选题' && mode === 'instant' && !mcqState.submitted && (
+                  <div className="btn-group">
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--sm"
+                      disabled={mcqState.picked.length === 0}
+                      onClick={() => handleSubmitSingleMcq(currentQ)}
+                    >
+                      提交多选题判分
+                    </button>
+                    <span className="section-hint">多选题请勾选全部正确项后点击判分</span>
+                  </div>
+                )}
+
+                {isLockedInstant && (
+                  <div className="option-lock-bar" role="status">
+                    <span className={mcqState.isCorrect ? 'badge badge--success' : 'badge badge--error'}>
+                      {mcqState.isCorrect
+                        ? `已判正确锁定 · 选 ${mcqState.displayPickedKeys}`
+                        : `已判错锁定 · 选 ${mcqState.displayPickedKeys} · 正确 ${mcqState.displayAnswerKeys}`}
+                    </span>
+                    <button type="button" className="btn btn--ghost btn--xs" onClick={handleRedoCurrent}>
+                      <RotateCcw size={13} aria-hidden="true" />
+                      <span>重做并乱序</span>
+                    </button>
+                  </div>
+                )}
+
+                {!mcqState.showGraded && (
+                  <div>
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      onClick={() =>
+                        setRevealedKeys((prev) => ({ ...prev, [currentQ.id]: true }))
+                      }
+                    >
+                      <Eye size={14} aria-hidden="true" />
+                      <span>提前查看答案与解析</span>
+                    </button>
+                  </div>
+                )}
+
+                {mcqState.showGraded && (
+                  <div className="role-card role-card--answer">
+                    <div className="role-card__meta">
+                      <span className="badge badge--success">标准答案与精讲解析</span>
+                      <span className="badge badge--success mono">
+                        当前正确项 {mcqState.displayAnswerKeys}
+                        {shuffledBundle.isShuffled ? ` · 原卷 ${currentQ.answerKeys.join('')}` : ''}
+                      </span>
+                    </div>
+                    <RichMathMarkdown content={mcqState.remappedAnswerMd} />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Code Blank Explanation */}
+            {isCodeBlank(currentQ) && blankState && blankState.showGraded && (
+              <div className="role-card role-card--answer">
+                <div className="role-card__meta">
+                  <span className="badge badge--success">代码填空解析与理论对应</span>
+                </div>
+                <RichMathMarkdown content={currentQ.answerMarkdown} />
+              </div>
+            )}
+
+            {/* Open / Proof Reveal & Self-Rating & Explanation */}
+            {!isObjective(currentQ) && (
+              <div className="quiz-answer-zone">
                 <div className="practice-draft-actions">
                   <button
                     type="button"
@@ -1746,8 +2043,17 @@ export function MockExamBank({
               </div>
             )}
 
-            {/* Utility Row: Note + Copy Prompt */}
+            {/* Utility Row: Screenshot + Note + Copy Prompt */}
             <div className="btn-group">
+              <button
+                type="button"
+                className="btn btn--secondary btn--xs"
+                disabled={capturingScreenshot}
+                onClick={handleCopyQuestionScreenshot}
+              >
+                <Camera size={13} aria-hidden="true" />
+                <span>{capturingScreenshot ? '正在生成截图…' : '截图题目与作答（不含解析）'}</span>
+              </button>
               <button
                 type="button"
                 className="btn btn--secondary btn--xs"
@@ -1778,7 +2084,7 @@ export function MockExamBank({
               <textarea
                 className="textarea"
                 rows={2}
-                placeholder="记录这道题对应的定理关键假设、审稿答辩要点或易错细节…"
+                placeholder="记录这道题对应的定理关键假设、代码实现细节或易错点…"
                 value={practice.selfNotes[currentQ.id] || ''}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -1835,6 +2141,13 @@ export function MockExamBank({
                             className={`badge badge--xs ${h.isCorrect ? 'badge--success' : 'badge--error'}`}
                           >
                             原卷 {h.selected.join('')} · {h.isCorrect ? '✓' : '✕'}
+                          </span>
+                        )}
+                        {h.blankSummary && (
+                          <span
+                            className={`badge badge--xs ${h.isCorrect ? 'badge--success' : 'badge--error'}`}
+                          >
+                            填空 {h.blankSummary} · {h.isCorrect ? '✓' : '✕'}
                           </span>
                         )}
                         {h.selfRating && (

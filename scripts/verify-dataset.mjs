@@ -29,13 +29,37 @@ for (const q of dataset.questions) {
     q.title || '',
     q.stemMarkdown || '',
     q.answerMarkdown || '',
+    q.questionFigure?.caption || '',
     ...(q.options || []).map((o) => o.text || ''),
+    ...(q.blanks || []).map((b) => `${b.label || ''} ${b.hint || ''}`),
     ...(q.evidence || []).map((e) => e.whyRelevant || ''),
   ];
+  if (q.questionFigure && q.questionFigure.imageUrl) {
+    const fBase = path.basename(q.questionFigure.imageUrl);
+    const fEnc = path.join(root, 'public', 'docs-enc', 'excerpts', `${fBase}.enc`);
+    if (!fs.existsSync(fEnc) || fs.statSync(fEnc).size < 1000) {
+      missingEncrypted++;
+      console.error('MISSING/EMPTY ENCRYPTED QUESTION FIGURE:', q.id, fEnc);
+    }
+  }
+  if (q.type === '代码填空题') {
+    if (!q.codeSnippet?.template || !Array.isArray(q.blanks) || q.blanks.length === 0) {
+      missingEvidence++;
+      console.error('INVALID CODE BLANK QUESTION:', q.id);
+    } else {
+      for (let bi = 0; bi < q.blanks.length; bi++) {
+        if (!q.codeSnippet.template.includes(`___BLANK_${bi + 1}___`)) {
+          missingEvidence++;
+          console.error('MISSING BLANK PLACEHOLDER:', q.id, `___BLANK_${bi + 1}___`);
+        }
+      }
+    }
+  }
   for (const t of texts) {
+    const withoutCode = t.replace(/```[\s\S]*?```|`[^`\n]+?`/g, '');
     const re = /\$\$([\s\S]*?)\$\$|\$([^$\n]+?)\$/g;
     let match;
-    while ((match = re.exec(t)) !== null) {
+    while ((match = re.exec(withoutCode)) !== null) {
       formulas++;
       const tex = match[1] !== undefined ? match[1] : match[2];
       const disp = match[1] !== undefined;

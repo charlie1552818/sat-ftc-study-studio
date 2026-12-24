@@ -20,7 +20,7 @@ interface InlinePart {
 
 function tokenizeInline(line: string): InlinePart[] {
   const parts: InlinePart[] = [];
-  const re = /(\$[^$\n]+?\$|\*\*[^*\n]+?\*\*|`[^`\n]+?`)/g;
+  const re = /(`[^`\n]+?`|\$[^$\n]+?\$|\*\*[^*\n]+?\*\*)/g;
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(line)) !== null) {
@@ -69,16 +69,15 @@ function renderInlineNodes(text: string) {
 }
 
 type BlockNode =
+  | { kind: 'code-block'; lang: string; code: string }
   | { kind: 'display-math'; tex: string }
   | { kind: 'heading'; text: string }
   | { kind: 'ol'; items: string[] }
   | { kind: 'ul'; items: string[] }
   | { kind: 'p'; text: string };
 
-function parseBlocks(markdown: string): BlockNode[] {
-  const blocks: BlockNode[] = [];
-  const safeMd = typeof markdown === 'string' ? markdown : '';
-  const segments = safeMd.split(/(\$\$[\s\S]*?\$\$)/g);
+function parseNonCodeBlocks(chunk: string, blocks: BlockNode[]): void {
+  const segments = chunk.split(/(\$\$[\s\S]*?\$\$)/g);
 
   for (const seg of segments) {
     if (!seg) continue;
@@ -154,7 +153,24 @@ function parseBlocks(markdown: string): BlockNode[] {
       }
     }
   }
+}
 
+function parseBlocks(markdown: string): BlockNode[] {
+  const blocks: BlockNode[] = [];
+  const safeMd = typeof markdown === 'string' ? markdown : '';
+  const fenceRe = /```([a-zA-Z0-9_-]*)\r?\n([\s\S]*?)```/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = fenceRe.exec(safeMd)) !== null) {
+    if (m.index > last) {
+      parseNonCodeBlocks(safeMd.slice(last, m.index), blocks);
+    }
+    blocks.push({ kind: 'code-block', lang: m[1] || 'code', code: m[2].replace(/\r?\n$/, '') });
+    last = m.index + m[0].length;
+  }
+  if (last < safeMd.length) {
+    parseNonCodeBlocks(safeMd.slice(last), blocks);
+  }
   return blocks;
 }
 
@@ -178,6 +194,13 @@ export function RichMathMarkdown({ content, inline = false, className = '' }: Ri
   return (
     <div className={`rich-math ${className}`}>
       {blocks?.map((b, idx) => {
+        if (b.kind === 'code-block') {
+          return (
+            <pre key={idx} className="rich-code-block">
+              <code className="mono">{b.code}</code>
+            </pre>
+          );
+        }
         if (b.kind === 'display-math') {
           return (
             <div

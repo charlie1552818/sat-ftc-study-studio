@@ -75,9 +75,17 @@ for (const fname of webpFiles) {
   fs.writeFileSync(path.join(outExcerptsDir, `${fname}.enc`), enc);
 }
 
-// 3. Rewrite imageUrl in dataset to encrypted paths and encrypt mock-exams.json
+// 3. Rewrite imageUrl in dataset (evidence + questionFigure) to encrypted paths and encrypt mock-exams.json
 const dataset = JSON.parse(fs.readFileSync(srcJsonPath, 'utf8'));
 for (const q of dataset.questions || []) {
+  if (
+    q.questionFigure &&
+    typeof q.questionFigure.imageUrl === 'string' &&
+    q.questionFigure.imageUrl.startsWith('./excerpts/')
+  ) {
+    const base = q.questionFigure.imageUrl.slice('./excerpts/'.length);
+    q.questionFigure.imageUrl = `./docs-enc/excerpts/${base}.enc`;
+  }
   for (const ev of q.evidence || []) {
     if (typeof ev.imageUrl === 'string' && ev.imageUrl.startsWith('./excerpts/')) {
       const base = ev.imageUrl.slice('./excerpts/'.length);
