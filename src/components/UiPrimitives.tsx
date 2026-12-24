@@ -226,6 +226,7 @@ export function PaperCombobox({
     const kw = query.trim().toLowerCase();
     const groups: Array<{ label: string; items: StudyPaper[] }> = [
       { label: '主论文分章与全九图 M01–M08', items: [] },
+      { label: '术语出处高亮图 T01–T04', items: [] },
       { label: 'MATLAB 仿真与 R 绘图代码 C01–C07', items: [] },
       { label: '参考文献逐篇卷 R01–R44', items: [] },
     ];
@@ -239,8 +240,9 @@ export function PaperCombobox({
         continue;
       }
       if (p.group === 'manuscript') groups[0].items.push(p);
-      else if (p.group === 'code') groups[1].items.push(p);
-      else groups[2].items.push(p);
+      else if (p.group === 'terminology') groups[1].items.push(p);
+      else if (p.group === 'code') groups[2].items.push(p);
+      else groups[3].items.push(p);
     }
     return groups.filter((g) => g.items.length > 0);
   }, [papers, query]);

@@ -1,6 +1,6 @@
 export type QuestionType = '单选题' | '多选题' | '代码填空题' | '证明推导题' | '文献分析题';
 
-export type PaperGroup = 'manuscript' | 'code' | 'reference';
+export type PaperGroup = 'manuscript' | 'terminology' | 'code' | 'reference';
 
 export interface EvidenceItem {
   sourceKind: PaperGroup;
@@ -103,6 +103,7 @@ export interface StudyDataset {
     sourceTitle: string;
     totalPapers: number;
     manuscriptPaperCount: number;
+    terminologyPaperCount?: number;
     codePaperCount?: number;
     referencePaperCount: number;
     totalQuestions: number;

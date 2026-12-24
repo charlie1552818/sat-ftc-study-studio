@@ -470,7 +470,7 @@ export function App() {
         )}
 
         {!dataset && !dataError && (
-          <div className="panel empty-state">正在本地解密重写主稿、全套代码与 44 篇参考文献完整题库…</div>
+          <div className="panel empty-state">正在本地解密重写主稿、48 张术语出处图、全套代码与 57 篇文献完整题库…</div>
         )}
 
         {dataset && view === 'mockbank' && (
@@ -544,7 +544,7 @@ export function App() {
                 autoFocus
                 type="search"
                 className="quick-modal__input"
-                placeholder="检索主稿五定理、九图、MATLAB/R 代码或 44 篇参考文献，例如：Theorem 3、ca_sim、fig6、Marsillach…"
+                placeholder="检索主稿五定理、九图、48 张术语出处图、MATLAB/R 代码或 57 篇参考文献，例如：braking curve、OFU、ca_sim、fig6…"
                 value={quickQuery}
                 onChange={(e) => setQuickQuery(e.target.value)}
               />
@@ -652,7 +652,7 @@ export function App() {
                 <kbd className="kbd mono">← / →</kbd>
               </div>
               <div className="shortcuts-row">
-                <span>全局搜索题目与 42 卷文献</span>
+                <span>全局搜索题目与全部套卷文献</span>
                 <kbd className="kbd mono">Ctrl + K</kbd>
               </div>
               <div className="shortcuts-row">

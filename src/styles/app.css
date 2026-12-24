@@ -1168,6 +1168,16 @@ a:focus-visible {
   border-color: var(--color-gold-border);
 }
 
+.source-pill--term {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+  border-color: var(--color-info-border);
+}
+
+.evidence-download-btn {
+  margin-left: auto;
+}
+
 .evidence-entry__doc {
   font-weight: 600;
   color: var(--color-text);
@@ -1583,6 +1593,13 @@ a:focus-visible {
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
+}
+
+.lightbox-card__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
 }
 
 .lightbox-card__stage {
@@ -3307,10 +3324,20 @@ html.theme-switching *::after {
   background: var(--color-paper-sheet);
 }
 
+.q-figure-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
 .q-figure-cap {
   font-size: var(--text-12);
   color: var(--color-text-2);
   line-height: 1.5;
+  flex: 1;
+  min-width: 200px;
 }
 
 /* Fenced Code Block inside RichMathMarkdown */

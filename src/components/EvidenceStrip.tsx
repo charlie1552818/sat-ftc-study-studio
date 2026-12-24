@@ -1,5 +1,10 @@
-import { BookOpen, Maximize2, Quote } from 'lucide-react';
+import { useState } from 'react';
+import { BookOpen, Download, Maximize2, Quote } from 'lucide-react';
 import type { EvidenceItem } from '../types/study';
+import {
+  buildEvidenceDownloadName,
+  downloadDecryptedEvidenceImage,
+} from '../utils/evidenceDownload';
 import { EncryptedImage } from './EncryptedImage';
 import { RichMathMarkdown } from './RichMathMarkdown';
 
@@ -18,7 +23,20 @@ export function EvidenceStrip({
   eagerFirst = false,
   onZoomImage,
 }: EvidenceStripProps) {
+  const [downloadingIdx, setDownloadingIdx] = useState<number | null>(null);
+
   if (!evidence || evidence.length === 0) return null;
+
+  const handleDownload = async (ev: EvidenceItem, idx: number) => {
+    if (!ev.imageUrl || downloadingIdx !== null) return;
+    setDownloadingIdx(idx);
+    try {
+      const fname = buildEvidenceDownloadName(ev.imageUrl, ev.docCode, ev.page);
+      await downloadDecryptedEvidenceImage(ev.imageUrl, fname);
+    } finally {
+      setDownloadingIdx(null);
+    }
+  };
 
   return (
     <div className="evidence-band" aria-label="原文引用与高亮截图佐证">
@@ -38,20 +56,35 @@ export function EvidenceStrip({
                 className={
                   ev.sourceKind === 'reference'
                     ? 'source-pill source-pill--ref'
-                    : 'source-pill source-pill--main'
+                    : ev.sourceKind === 'terminology'
+                      ? 'source-pill source-pill--term'
+                      : 'source-pill source-pill--main'
                 }
               >
                 {ev.sourceKind === 'manuscript'
                   ? '重写主稿与报告'
-                  : ev.sourceKind === 'code'
-                    ? '源码与报告对照'
-                    : `参考文献 ${ev.docCode}`}
+                  : ev.sourceKind === 'terminology'
+                    ? `术语出处高亮图 ${ev.docCode}`
+                    : ev.sourceKind === 'code'
+                      ? '源码与报告对照'
+                      : `参考文献 ${ev.docCode}`}
               </span>
               <span className="evidence-entry__doc">{ev.docTitle}</span>
               <span className="mono evidence-entry__page">
                 第 {ev.page} / {ev.totalPages} 页
               </span>
               {ev.section && <span className="meta-chip">{ev.section}</span>}
+              {ev.imageUrl && (
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--xs evidence-download-btn"
+                  disabled={downloadingIdx === idx}
+                  onClick={() => void handleDownload(ev, idx)}
+                >
+                  <Download size={12} aria-hidden="true" />
+                  <span>{downloadingIdx === idx ? '正在导出…' : '下载原图'}</span>
+                </button>
+              )}
             </div>
 
             <blockquote className="evidence-quote">

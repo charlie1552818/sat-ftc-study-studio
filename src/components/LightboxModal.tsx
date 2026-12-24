@@ -1,6 +1,10 @@
-import { useEffect } from 'react';
-import { BookOpen, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { BookOpen, Download, X } from 'lucide-react';
 import type { EvidenceItem } from '../types/study';
+import {
+  buildEvidenceDownloadName,
+  downloadDecryptedEvidenceImage,
+} from '../utils/evidenceDownload';
 import { EncryptedImage } from './EncryptedImage';
 import { RichMathMarkdown } from './RichMathMarkdown';
 
@@ -10,6 +14,8 @@ interface LightboxModalProps {
 }
 
 export function LightboxModal({ item, onClose }: LightboxModalProps) {
+  const [downloading, setDownloading] = useState(false);
+
   useEffect(() => {
     if (!item) return;
     const onKey = (e: KeyboardEvent) => {
@@ -23,6 +29,17 @@ export function LightboxModal({ item, onClose }: LightboxModalProps) {
   }, [item, onClose]);
 
   if (!item) return null;
+
+  const handleDownload = async () => {
+    if (!item.imageUrl || downloading) return;
+    setDownloading(true);
+    try {
+      const fname = buildEvidenceDownloadName(item.imageUrl, item.docCode, item.page);
+      await downloadDecryptedEvidenceImage(item.imageUrl, fname);
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <div className="modal-scrim" onClick={onClose}>
@@ -42,14 +59,27 @@ export function LightboxModal({ item, onClose }: LightboxModalProps) {
             </span>
             {item.section && <span className="meta-chip">{item.section}</span>}
           </div>
-          <button
-            type="button"
-            className="icon-btn icon-btn--sm"
-            aria-label="关闭高清截图弹窗"
-            onClick={onClose}
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
+          <div className="lightbox-card__actions">
+            {item.imageUrl && (
+              <button
+                type="button"
+                className="btn btn--secondary btn--xs"
+                disabled={downloading}
+                onClick={() => void handleDownload()}
+              >
+                <Download size={13} aria-hidden="true" />
+                <span>{downloading ? '正在导出…' : '下载原图'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-btn icon-btn--sm"
+              aria-label="关闭高清截图弹窗"
+              onClick={onClose}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
         </header>
 
         <div className="lightbox-card__stage">

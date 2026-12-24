@@ -38,6 +38,10 @@ import type {
   StudyQuestion,
 } from '../types/study';
 import { gradeQuestionBlanks } from '../utils/blankGrading';
+import {
+  buildEvidenceDownloadName,
+  downloadDecryptedEvidenceImage,
+} from '../utils/evidenceDownload';
 import { copyElementScreenshotToClipboard } from '../utils/questionScreenshot';
 import { computeNextSrsDue } from '../utils/storage';
 import {
@@ -852,6 +856,9 @@ export function MockExamBank({
     (dataset.summary.typeCounts['单选题'] || 0) + (dataset.summary.typeCounts['多选题'] || 0);
   const blankTotal = dataset.summary.typeCounts['代码填空题'] || 0;
   const openTotal = dataset.summary.totalQuestions - mcqTotal - blankTotal;
+  const terminologyPaperCount =
+    dataset.summary.terminologyPaperCount ??
+    dataset.papers.filter((p) => p.group === 'terminology').length;
   const codePaperCount =
     dataset.summary.codePaperCount ?? dataset.papers.filter((p) => p.group === 'code').length;
 
@@ -1073,7 +1080,7 @@ export function MockExamBank({
         <div className="page-header__main">
           <h1>在线刷题</h1>
           <p className="page-header__sub">
-            覆盖重写主稿与全 9 张插图、MATLAB 与 R 全套代码以及 {dataset.summary.referencePaperCount} 篇参考文献，共 {dataset.summary.totalPapers} 套卷 {dataset.summary.totalQuestions} 题（选择 {mcqTotal}、代码填空 {blankTotal}、证明与文献分析 {openTotal}），附 {dataset.summary.totalEvidenceImages} 张加密高亮截图。
+            覆盖重写主稿与全 9 张插图、48 张术语出处高亮图、MATLAB 与 R 全套代码以及 {dataset.summary.uniqueDocsCited} 篇本地参考文献，共 {dataset.summary.totalPapers} 套卷 {dataset.summary.totalQuestions} 题，其中选择题 {mcqTotal} 道、代码填空题 {blankTotal} 道、证明与文献分析题 {openTotal} 道，附 {dataset.summary.totalEvidenceImages} 张加密高亮截图并支持一键本地下载。
           </p>
         </div>
         <div className="page-header__meta">
@@ -1149,7 +1156,7 @@ export function MockExamBank({
           <span className="kpi-card__label">高亮原文截图</span>
           <strong className="kpi-card__val mono">{dataset.summary.totalEvidenceImages}</strong>
           <span className="kpi-card__sub">
-            主稿 9 图、{codePaperCount} 代码卷与 {dataset.summary.referencePaperCount} 文献
+            含主稿 9 图、48 术语出处图与 {dataset.summary.uniqueDocsCited} 篇文献
           </span>
         </div>
       </section>
@@ -1339,6 +1346,7 @@ export function MockExamBank({
               {(
                 [
                   { id: 'manuscript', label: `主论文与九图 (${dataset.summary.manuscriptPaperCount})` },
+                  { id: 'terminology', label: `术语出处图 (${terminologyPaperCount})` },
                   { id: 'code', label: `仿真与 R 代码 (${codePaperCount})` },
                   { id: 'reference', label: `参考文献 (${dataset.summary.referencePaperCount})` },
                   { id: 'all', label: `全部 (${dataset.summary.totalPapers})` },
@@ -1415,6 +1423,7 @@ export function MockExamBank({
                 [
                   { id: 'all', label: `全库 ${dataset.papers.length} 卷` },
                   { id: 'manuscript', label: `主论文与九图 ${dataset.summary.manuscriptPaperCount} 卷` },
+                  { id: 'terminology', label: `术语出处图 ${terminologyPaperCount} 卷` },
                   { id: 'code', label: `仿真与 R 代码 ${codePaperCount} 卷` },
                   { id: 'reference', label: `参考文献 ${dataset.summary.referencePaperCount} 卷` },
                 ] as Array<{ id: 'all' | PaperGroup; label: string }>
@@ -1751,7 +1760,7 @@ export function MockExamBank({
                   <RichMathMarkdown content={currentQ.stemMarkdown} />
                 </div>
 
-                {/* Embedded Question Figure for Figure & R-Plotting Questions */}
+                {/* Embedded Question Figure for Figure, Terminology & R-Plotting Questions */}
                 {currentQ.questionFigure && (
                   <figure className="q-figure-box">
                     <button
@@ -1759,15 +1768,16 @@ export function MockExamBank({
                       className="q-figure-btn"
                       onClick={() => {
                         const qf = currentQ.questionFigure!;
+                        const firstEv = currentQ.evidence[0];
                         onZoomEvidence({
-                          sourceKind: 'manuscript',
-                          docCode: currentQ.paperCode,
-                          docTitle: qf.caption,
-                          page: currentQ.evidence[0]?.page || 1,
-                          totalPages: currentQ.evidence[0]?.totalPages || 39,
-                          section: currentQ.sectionTag,
-                          quote: qf.caption,
-                          whyRelevant: currentQ.title,
+                          sourceKind: firstEv?.sourceKind || currentQPaper?.group || 'manuscript',
+                          docCode: firstEv?.docCode || currentQ.paperCode,
+                          docTitle: firstEv?.docTitle || qf.caption,
+                          page: firstEv?.page || 1,
+                          totalPages: firstEv?.totalPages || 52,
+                          section: firstEv?.section || currentQ.sectionTag,
+                          quote: firstEv?.quote || qf.caption,
+                          whyRelevant: firstEv?.whyRelevant || currentQ.title,
                           imageUrl: qf.imageUrl,
                           imageWidth: qf.imageWidth,
                           imageHeight: qf.imageHeight,
@@ -1789,9 +1799,31 @@ export function MockExamBank({
                         <span>点击放大查看高清插图</span>
                       </span>
                     </button>
-                    <figcaption className="q-figure-cap">
-                      <RichMathMarkdown content={currentQ.questionFigure.caption} inline />
-                    </figcaption>
+                    <div className="q-figure-foot">
+                      <figcaption className="q-figure-cap">
+                        <RichMathMarkdown content={currentQ.questionFigure.caption} inline />
+                      </figcaption>
+                      <button
+                        type="button"
+                        className="btn btn--secondary btn--xs"
+                        data-capture-ignore="true"
+                        onClick={() => {
+                          const qf = currentQ.questionFigure!;
+                          const firstEv = currentQ.evidence[0];
+                          const fname = buildEvidenceDownloadName(
+                            qf.imageUrl,
+                            firstEv?.docCode || currentQ.paperCode,
+                            firstEv?.page,
+                          );
+                          void downloadDecryptedEvidenceImage(qf.imageUrl, fname).then(() =>
+                            flashToast(`已下载高清原图 ${fname}`),
+                          );
+                        }}
+                      >
+                        <Download size={12} aria-hidden="true" />
+                        <span>下载原图</span>
+                      </button>
+                    </div>
                   </figure>
                 )}
               </div>
