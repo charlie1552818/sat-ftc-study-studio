@@ -39,10 +39,10 @@ export function LibraryView({ dataset, practice, onSelectPaper }: LibraryViewPro
       <section className="panel proofmap-hero">
         <div className="proofmap-hero__head">
           <Library size={18} aria-hidden="true" />
-          <h1>全部 {dataset.papers.length} 套论文、术语、代码与文献题库索引</h1>
+          <h1>全部 {dataset.papers.length} 套论文、术语符号、代码与文献题库索引</h1>
         </div>
         <p className="proofmap-hero__desc">
-          包含滑行弧容错控制主稿与全九图 {dataset.summary.manuscriptPaperCount} 套卷、术语出处高亮图 {terminologyPaperCount} 套卷、MATLAB 与 R 全套代码 {codePaperCount} 套卷，以及 {dataset.summary.referencePaperCount} 篇文献逐篇独立题库，引用覆盖全部 {dataset.summary.uniqueDocsCited} 篇本地存档 PDF。点击任意行即可直接进入刷题、核对原文高亮截图并本地下载原图。
+          包含滑行弧容错控制主稿与全九图 {dataset.summary.manuscriptPaperCount} 套卷、术语与符号出处高亮图 {terminologyPaperCount} 套卷、MATLAB 与 R 全套代码 {codePaperCount} 套卷，以及 {dataset.summary.referencePaperCount} 篇文献逐篇独立题库，引用覆盖全部 {dataset.summary.uniqueDocsCited} 篇本地存档 PDF。点击任意行即可直接进入刷题、核对原文高亮截图并本地下载原图。
         </p>
 
         <div className="library-controls">
@@ -76,7 +76,7 @@ export function LibraryView({ dataset, practice, onSelectPaper }: LibraryViewPro
               }
               onClick={() => setGroupFilter('terminology')}
             >
-              术语出处图 {terminologyPaperCount} 卷
+              术语与符号图 {terminologyPaperCount} 卷
             </button>
             <button
               type="button"

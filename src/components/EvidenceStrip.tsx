@@ -64,7 +64,7 @@ export function EvidenceStrip({
                 {ev.sourceKind === 'manuscript'
                   ? '重写主稿与报告'
                   : ev.sourceKind === 'terminology'
-                    ? `术语出处高亮图 ${ev.docCode}`
+                    ? `术语与符号出处图 ${ev.docCode}`
                     : ev.sourceKind === 'code'
                       ? '源码与报告对照'
                       : `参考文献 ${ev.docCode}`}

@@ -226,7 +226,7 @@ export function PaperCombobox({
     const kw = query.trim().toLowerCase();
     const groups: Array<{ label: string; items: StudyPaper[] }> = [
       { label: '主论文分章与全九图 M01–M08', items: [] },
-      { label: '术语出处高亮图 T01–T04', items: [] },
+      { label: '术语与符号出处图 T01–T04, S01–S03', items: [] },
       { label: 'MATLAB 仿真与 R 绘图代码 C01–C07', items: [] },
       { label: '参考文献逐篇卷 R01–R44', items: [] },
     ];

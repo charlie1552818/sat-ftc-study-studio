@@ -1080,7 +1080,7 @@ export function MockExamBank({
         <div className="page-header__main">
           <h1>在线刷题</h1>
           <p className="page-header__sub">
-            覆盖重写主稿与全 9 张插图、48 张术语出处高亮图、MATLAB 与 R 全套代码以及 {dataset.summary.uniqueDocsCited} 篇本地参考文献，共 {dataset.summary.totalPapers} 套卷 {dataset.summary.totalQuestions} 题，其中选择题 {mcqTotal} 道、代码填空题 {blankTotal} 道、证明与文献分析题 {openTotal} 道，附 {dataset.summary.totalEvidenceImages} 张加密高亮截图并支持一键本地下载。
+            覆盖重写主稿与全 9 张 MATLAB 加 R 插图、48 张术语与 36 张符号出处高亮图、MATLAB 与 R 全套代码以及 {dataset.summary.uniqueDocsCited} 篇本地参考文献，共 {dataset.summary.totalPapers} 套卷 {dataset.summary.totalQuestions} 题，其中选择题 {mcqTotal} 道、代码填空题 {blankTotal} 道、证明与文献分析题 {openTotal} 道，附 {dataset.summary.totalEvidenceImages} 张加密高亮截图并支持一键本地下载。
           </p>
         </div>
         <div className="page-header__meta">
@@ -1156,7 +1156,7 @@ export function MockExamBank({
           <span className="kpi-card__label">高亮原文截图</span>
           <strong className="kpi-card__val mono">{dataset.summary.totalEvidenceImages}</strong>
           <span className="kpi-card__sub">
-            含主稿 9 图、48 术语出处图与 {dataset.summary.uniqueDocsCited} 篇文献
+            含主稿 9 图、84 术语符号图与 {dataset.summary.uniqueDocsCited} 篇文献
           </span>
         </div>
       </section>
@@ -1346,7 +1346,7 @@ export function MockExamBank({
               {(
                 [
                   { id: 'manuscript', label: `主论文与九图 (${dataset.summary.manuscriptPaperCount})` },
-                  { id: 'terminology', label: `术语出处图 (${terminologyPaperCount})` },
+                  { id: 'terminology', label: `术语与符号图 (${terminologyPaperCount})` },
                   { id: 'code', label: `仿真与 R 代码 (${codePaperCount})` },
                   { id: 'reference', label: `参考文献 (${dataset.summary.referencePaperCount})` },
                   { id: 'all', label: `全部 (${dataset.summary.totalPapers})` },
@@ -1423,7 +1423,7 @@ export function MockExamBank({
                 [
                   { id: 'all', label: `全库 ${dataset.papers.length} 卷` },
                   { id: 'manuscript', label: `主论文与九图 ${dataset.summary.manuscriptPaperCount} 卷` },
-                  { id: 'terminology', label: `术语出处图 ${terminologyPaperCount} 卷` },
+                  { id: 'terminology', label: `术语与符号图 ${terminologyPaperCount} 卷` },
                   { id: 'code', label: `仿真与 R 代码 ${codePaperCount} 卷` },
                   { id: 'reference', label: `参考文献 ${dataset.summary.referencePaperCount} 卷` },
                 ] as Array<{ id: 'all' | PaperGroup; label: string }>
